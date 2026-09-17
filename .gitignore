@@ -34,7 +34,6 @@ coverage.xml
 
 # Virtual environment folders
 venv/
-stockfish/
 .env
 
 # VS Code settings folder
@@ -57,3 +56,9 @@ stockfish/
 
 # Cython debug symbols
 cython_debug/
+
+# Saved games from the UI's "Save PGN" button
+games/
+
+# Original buggy pre-rewrite code, kept locally for reference only
+legacy_v1/
