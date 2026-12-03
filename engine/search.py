@@ -231,6 +231,10 @@ class Search:
         self.time_limit = time_limit_s
         self.nodes = 0
         self.stop_requested = False
+        # Search a copy. When the clock runs out, TimeUp is raised in the middle of
+        # the tree with moves still made on the board; searching the caller's own
+        # board would leave it corrupted.
+        board = board.copy()
 
         legal = generate_legal_moves(board)
         if not legal:

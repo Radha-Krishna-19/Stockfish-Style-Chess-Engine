@@ -1,4 +1,10 @@
-# Radha's Python Chess Engine
+# Python Chess Engine
+
+![Playing the engine in the browser](web/demo.gif)
+
+*The web version: you move, the Python engine answers and shows how much it searched.*
+
+**Run it in one command:** `docker build -t chess-web . && docker run -p 8000:8000 chess-web`, then open http://localhost:8000.
 
 A chess engine written from scratch in Python — board representation, fully
 legal move generation, alpha-beta search with PVS, quiescence search, a
@@ -18,6 +24,34 @@ engines like this are built — see **[LEARNING.md](LEARNING.md)**, which
 walks through every concept and algorithm used here in detail.
 
 ---
+
+## Play it in the browser (web version)
+
+The same engine, now behind a small web app: a **FastAPI** backend and a **React** board.
+All chess knowledge (legal moves, check, mate, draws, the AI) stays in the Python engine;
+the browser only draws the board and sends moves.
+
+- **API (stateless):** `POST /api/position` and `POST /api/bestmove` take the list of moves
+  played; the server replays them with the engine's own rules and rejects anything illegal.
+  Also `GET /api/health` and `GET /api/metrics` (Prometheus: searches, search time, busy turn-aways).
+- **Safe by design:** at most one search at a time (the engine is single-threaded), a hard
+  5-second cap per search, a cap on game length, and input validation with clear error messages.
+- **Tests:** 15 API tests (replay, illegal moves, mate, stalemate, score sign, a mate-in-one
+  the engine must find, metrics) and 9 front-end tests. Writing them found a real engine bug:
+  a search that ran out of time left the caller's board half-played. It now searches a copy,
+  with a regression test.
+- **Run it:**
+
+```
+python -m pip install -r requirements-web.txt
+cd web/frontend && npm ci && npm run build && cd ../..
+python -m uvicorn web.server:app --port 8000      # open http://localhost:8000
+```
+
+or `docker build -t chess-web . && docker run -p 8000:8000 chess-web`.
+The board component is [react-chessboard](https://github.com/Clariity/react-chessboard) (MIT);
+the engine, the API and the game flow are my own code.
+
 
 ## Features
 
@@ -46,6 +80,24 @@ walks through every concept and algorithm used here in detail.
   clock, adjustable engine strength, Human vs Engine and Two Player modes,
   undo, board flip, resign, and PGN export — all in a flat, dependency-free
   vector art style (no image assets required).
+
+## Correctness
+
+Move generation is checked with **perft** (count every legal move sequence to a fixed depth and
+compare with published counts) on the start position and the five standard hard positions
+(Kiwipete and four others) that exercise castling through attacks, en passant, promotion and pins.
+`tests/test_perft_positions.py` also checks that make/unmake restores the exact position and that the
+incrementally updated Zobrist hash equals one computed from scratch (a wrong hash silently corrupts the
+transposition table). `tests/test_search.py` checks the search finds a back-rank mate and a mate in two,
+takes a free queen, avoids stalemating a won position and respects its time limit.
+
+```
+python -m pytest -q          # 80 tests, about 17 seconds
+```
+
+Measured on a laptop-class CPU: about 50,000 perft nodes per second, and from the start position
+the search reaches depth 7 in 4 seconds (pure Python, so it is far slower than C++ engines; it is a
+learning engine, not a competitor to Stockfish).
 
 ## Project structure
 

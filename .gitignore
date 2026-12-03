@@ -62,3 +62,6 @@ games/
 
 # Original buggy pre-rewrite code, kept locally for reference only
 legacy_v1/
+
+node_modules/
+web/frontend/dist/
