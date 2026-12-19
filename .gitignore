@@ -65,3 +65,5 @@ legacy_v1/
 
 node_modules/
 web/frontend/dist/
+
+_claude_backup/

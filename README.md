@@ -27,13 +27,25 @@ walks through every concept and algorithm used here in detail.
 
 ## Play it in the browser (web version)
 
-The same engine, now behind a small web app: a **FastAPI** backend and a **React** board.
-All chess knowledge (legal moves, check, mate, draws, the AI) stays in the Python engine;
-the browser only draws the board and sends moves.
+The same engine, behind a web app with four pages: a **FastAPI** backend and a **React** board.
+All chess knowledge (legal moves, check, mate, draws, the search) stays in the Python engine;
+the browser only draws and sends moves.
 
-- **API (stateless):** `POST /api/position` and `POST /api/bestmove` take the list of moves
-  played; the server replays them with the engine's own rules and rejects anything illegal.
+| Page | What it does |
+|---|---|
+| **Play** | Play the engine as White, Black or random, at four strengths, with or without a clock (bullet, blitz, rapid, with increment). Take back, resign, flip, download the PGN, sounds. |
+| **Review** | Paste any PGN (or press *Review this game* after playing). The engine analyses every position and labels each move best / excellent / good / inaccuracy / mistake / blunder from the change in winning chances, gives an accuracy score per side, an evaluation graph you can click, the best move as an arrow, and the line it expected. |
+| **Analyse** | A free board for both sides or any FEN: live evaluation bar, the engine's best line drawn as arrows, *play best move*, step back and forward. |
+| **Engine** | How the engine works, the six standard perft positions it reproduces, and a live speed benchmark on the server. |
+
+- **API (stateless):** `POST /api/position`, `POST /api/bestmove`, `POST /api/analyse`
+  (score, mate flag, best move and principal variation in SAN) and `POST /api/san-to-uci`
+  (reads PGN with the engine's own SAN parser) take the list of moves played; the server replays
+  them with the engine's own rules and rejects anything illegal.
   Also `GET /api/health` and `GET /api/metrics` (Prometheus: searches, search time, busy turn-aways).
+- **Move labels** use the same idea as Lichess: centipawns are turned into a winning chance
+  (`50 + 50 * (2 / (1 + exp(-0.00368208 * cp)) - 1)`), and a move is judged by how much of that
+  chance it gives away; accuracy per move follows Lichess's published formula.
 - **Safe by design:** at most one search at a time (the engine is single-threaded), a hard
   5-second cap per search, a cap on game length, and input validation with clear error messages.
 - **Tests:** 15 API tests (replay, illegal moves, mate, stalemate, score sign, a mate-in-one
