@@ -38,7 +38,7 @@ export function findKing(fen, side) {
  * fen, orientation, legal (UCI list) and canMove(colourLetter) decide what the user may do.
  * onMove(uci) gets a legal move; promotions ask which piece.
  */
-export default function Board({ id = 'board', fen, orientation = 'white', legal = [], canMove = () => false, onMove, lastMove, inCheck, turn, arrows = [], marks = {} }) {
+export default function Board({ id = 'board', fen, orientation = 'white', legal = [], canMove = () => false, onMove, lastMove, inCheck, turn, arrows = [], marks = {}, badge = null }) {
   const [picked, setPicked] = useState(null)
   const [promo, setPromo] = useState(null)        // {from, to}
   const targets = picked ? targetsFrom(legal, picked) : []
@@ -76,13 +76,23 @@ export default function Board({ id = 'board', fen, orientation = 'white', legal 
     boardStyle: { borderRadius: 2, boxShadow: '0 1px 0 rgba(0,0,0,.08), 0 24px 48px -28px rgba(40,28,18,.55)' },
     darkSquareStyle: { backgroundColor: '#a47b55' },
     lightSquareStyle: { backgroundColor: '#efe4cc' },
-    animationDurationInMs: 160,
+    animationDurationInMs: 260,
     showNotation: true,
   }
 
   return (
     <div className="board-wrap">
       <Chessboard options={options} />
+      {badge && (() => {
+        // pin the move-quality icon to the top-right corner of the square it landed on
+        const f = badge.square.charCodeAt(0) - 97, r = Number(badge.square[1]) - 1
+        const col = orientation === 'white' ? f : 7 - f, row = orientation === 'white' ? 7 - r : r
+        return (
+          <span key={badge.key} className="sq-badge" style={{ left: `${(col + 1) * 12.5}%`, top: `${row * 12.5}%`, background: badge.color }} aria-hidden="true">
+            {badge.icon}
+          </span>
+        )
+      })()}
       {promo && (
         <div className="promo" role="dialog" aria-label="Promote pawn to">
           {['q', 'r', 'b', 'n'].map((p) => (

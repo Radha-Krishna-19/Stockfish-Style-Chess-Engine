@@ -92,7 +92,7 @@ export default function Review({ moves: given }) {
         {['white', 'black'].map((s) => (
           <div className="acc" key={s}>
             <span className={`swatch ${s}`} /><span className="muted">{s === 'white' ? 'White' : 'Black'} accuracy</span>
-            <b>{rev.accuracy[s] == null ? '—' : rev.accuracy[s].toFixed(1)}</b>
+            <b>{rev.accuracy[s] == null ? '—' : <CountUp to={rev.accuracy[s]} />}</b>
           </div>
         ))}
         <table className="counts">
@@ -107,7 +107,8 @@ export default function Review({ moves: given }) {
         <EvalBar cp={ev.score_cp} label={formatScore(ev.score_cp)} />
         <div className="board-col">
           <div className="board-frame">
-            <Board id="review" fen={fens[ply]} lastMove={row?.uci} arrows={arrows} marks={marks} />
+            <Board id="review" fen={fens[ply]} lastMove={row?.uci} arrows={arrows} marks={marks}
+              badge={row ? { square: row.uci.slice(2, 4), color: row.label.color, icon: ICON[row.label.key], key: ply } : null} />
           </div>
           <div className="stepper">
             <button onClick={() => setPly(0)} aria-label="Start"><Icon name="first" /></button>
@@ -156,12 +157,25 @@ function EvalGraph({ evals, total, rows, ply, onPick }) {
         onClick={(e) => { if (!onPick) return; const r = e.currentTarget.getBoundingClientRect(); onPick(Math.round(((e.clientX - r.left) / r.width) * (total - 1))) }}>
         <rect width={W} height={H} className="g-black" />
         <path d={area} className="g-white" />
+        {pts.length > 1 && <path d={`M${pts.map(([a, b]) => `${a.toFixed(1)} ${b.toFixed(1)}`).join(' L')}`} className="g-line" pathLength="1" />}
         <line x1="0" x2={W} y1={H / 2} y2={H / 2} className="g-mid" />
         {rows.filter((r) => ['mistake', 'blunder', 'inaccuracy'].includes(r.label.key)).map((r) => (
-          <circle key={r.i} cx={x(r.i + 1)} cy={y(evals[r.i + 1].score_cp)} r="7" fill={r.label.color} stroke="#fff" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+          <circle key={r.i} className="g-dot" style={{ animationDelay: `${(r.i / Math.max(1, total)) * 1.2}s` }} cx={x(r.i + 1)} cy={y(evals[r.i + 1].score_cp)} r="7" fill={r.label.color} stroke="#fff" strokeWidth="2" vectorEffect="non-scaling-stroke" />
         ))}
         {ply >= 0 && <line x1={x(ply)} x2={x(ply)} y1="0" y2={H} className="g-cur" />}
       </svg>
     </div>
   )
+}
+
+/** Counts a number up from zero, so the accuracy lands with a little weight. */
+function CountUp({ to }) {
+  const [v, setV] = useState(matchMedia('(prefers-reduced-motion: reduce)').matches ? to : 0)
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { setV(to); return }
+    let raf; const t0 = performance.now()
+    const step = (n) => { const k = Math.min(1, (n - t0) / 1100); setV(to * (1 - (1 - k) ** 3)); if (k < 1) raf = requestAnimationFrame(step) }
+    raf = requestAnimationFrame(step); return () => cancelAnimationFrame(raf)
+  }, [to])
+  return v.toFixed(1)
 }

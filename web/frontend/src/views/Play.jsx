@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Board, { EvalBar } from '../components/Board'
+import OperaGame from '../components/OperaGame'
 import { getBestMove, getPosition } from '../lib/api'
 import { formatScore, movePairs, resultText } from '../lib/game'
 import { toPgn } from '../lib/review'
@@ -103,9 +104,14 @@ export default function Play({ onReview }) {
   if (setup) {
     return (
       <section className="setup">
+        <div className="setup-hero">
+          <p className="eyebrow">A chess engine written from scratch in Python</p>
+          <h1>Think it <em>through.</em></h1>
+          <OperaGame />
+        </div>
         <div className="setup-card">
           <h2>New game</h2>
-          <p className="muted">Play the engine I wrote from scratch in Python: every rule by hand, alpha-beta search with a transposition table.</p>
+          <p className="muted">Every rule written by hand, principal-variation search with a transposition table. Pick a side and a clock.</p>
           <div className="field"><span>Play as</span>
             <div className="seg">{[['white', 'White'], ['black', 'Black'], ['random', 'Random']].map(([v, l]) => (
               <button key={v} aria-pressed={(v === 'random' ? false : human === v)} onClick={() => setHuman(v === 'random' ? (Math.random() < 0.5 ? 'white' : 'black') : v)}>
