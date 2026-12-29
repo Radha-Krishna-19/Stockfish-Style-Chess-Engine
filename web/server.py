@@ -8,6 +8,7 @@ Run:  uvicorn web.server:app --port 8000
 """
 import json
 import os
+import signal
 import subprocess
 import sys
 import threading
@@ -177,7 +178,9 @@ def position(pos: Position):
 class BotRequest(SearchRequest):
     bot: str | None = Field(default=None, max_length=20)
     recent: list[str] = Field(default_factory=list, max_length=12)     # openings played lately
-    opening: str | None = Field(default=None, max_length=60)           # opening being learned
+    opening: str | None = Field(default=None, max_length=120)          # opening being learned
+    variations: bool = True                                             # may the opponent leave the main line?
+    met: dict[str, int] = Field(default_factory=dict, max_length=40)    # replies already faced here: {uci: times}
 
 
 @app.get("/api/bots")
@@ -187,7 +190,18 @@ def list_bots():
 
 @app.get("/api/openings")
 def list_openings():
+    """Everything that can be learned: the featured openings, then every named variation."""
     return openings.catalogue()
+
+
+def _lesson_reply(req, board, trail):
+    """The opponent's move in an opening lesson: (move or None, what else it could have been)."""
+    if openings.course(req.opening) is None:
+        raise HTTPException(400, "Unknown opening.")
+    uci, options = openings.respond(board, req.opening, [k for _, k in trail], req.variations, req.met)
+    legal = generate_legal_moves(board)
+    by = {m.uci(): m for m in legal}
+    return by.get(uci), [{"uci": u, "san": to_san(board, by[u], legal)} for u in options if u in by]
 
 
 def _bot_move(req, board, counts, trail):
@@ -195,11 +209,12 @@ def _bot_move(req, board, counts, trail):
     bot = bots.BY_ID.get(req.bot)
     if bot is None:
         raise HTTPException(400, "Unknown bot.")
-    if req.opening and req.opening not in {ln.name for ln in openings.LINES}:
-        raise HTTPException(400, "Unknown opening.")
     seconds = req.movetime_ms / 1000.0 if req.movetime_ms else None
+    move, options = _lesson_reply(req, board, trail) if req.opening else (None, [])
     with _engine():
-        move, an, booked = bots.choose(board, bot, req.recent, req.opening, counts, seconds)
+        an, booked = None, move is not None
+        if move is None:
+            move, an, booked = bots.choose(board, bots.SPARRING if req.opening else bot, req.recent, counts, seconds)
         if move is None:
             raise HTTPException(409, "No legal moves.")
         if an is None:
@@ -210,6 +225,7 @@ def _bot_move(req, board, counts, trail):
             after.make_move(move)
             name = openings.name_of([h for _, h in trail] + [openings.key(after)]) or "opening theory"
         row = coach.review(board, move, an, 0.3, name, "its")
+        row["options"] = options
     return move, an, row
 
 
@@ -261,7 +277,7 @@ def bestmove(req: BotRequest):
 # --------------------------------------------------------------------- coach
 class CoachRequest(Position):
     movetime_ms: int = Field(default=800, ge=50, le=MAX_MOVETIME_MS)
-    opening: str | None = Field(default=None, max_length=60)
+    opening: str | None = Field(default=None, max_length=120)
 
 
 @app.post("/api/coach/look")
@@ -298,16 +314,26 @@ def coach_review(req: CoachRequest):
         raise HTTPException(400, f"Illegal move: {req.moves[-1][:8]}")
     seconds = req.movetime_ms / 1000.0
     keys = [k for _, k in trail]
-    name = None
+    after = board.copy()
+    after.make_move(move)
+    name, off = None, None
     if move.uci() in openings.book_moves(board):
-        after = board.copy()
-        after.make_move(move)
-        name = openings.name_of(keys + [openings.key(after)]) or "opening theory"
+        name = openings.name_of(keys + [openings.key(after)])
+    if req.opening:
+        plan = coach.lesson(board, req.opening, keys)
+        if plan is None:
+            raise HTTPException(400, "Unknown opening.")
+        if plan["stage"] == "line" and move.uci() not in {n["uci"] for n in plan["next"]}:
+            if move.uci() in openings.transposing(board, req.opening):
+                name = openings.OTHER_ORDER + req.opening.split(": ")[-1]
+            else:
+                off = plan["next"]
+        elif name is None and (plan["stage"] == "line" or dict(openings.sensible(board)).get(move.uci(), 99) <= 20):
+            name = coach.GOOD_THEORY
     with _engine():
         an = _analysis(board, seconds, counts)
         row = coach.review(board, move, an, seconds, name)
-    plan = coach.lesson(board, req.opening, keys)
-    row["off_line"] = plan["next"] if plan and plan["next"] and move.uci() not in {n["uci"] for n in plan["next"]} else None
+    row["off_line"] = off
     return row
 
 
@@ -331,8 +357,11 @@ def zero_info():
 
 
 class ZeroRequest(Position):
+    opening: str | None = Field(default=None, max_length=120)     # opening the player is learning
+    variations: bool = True
+    met: dict[str, int] = Field(default_factory=dict, max_length=40)
     gen: int | None = Field(default=None, ge=0, le=99999)
-    sims: int = Field(default=300, ge=10, le=800)
+    sims: int = Field(default=1600, ge=10, le=4000)
     vary: bool = False
 
 
@@ -342,12 +371,22 @@ def zero_move(req: ZeroRequest):
     if not history:
         raise HTTPException(503, "Zero has not been trained yet. Run: python -m zero.train --minutes 60")
     gens = [g["gen"] for g in history]
-    gen = gens[-1] if req.gen is None else req.gen
+    gen = next((g["gen"] for g in reversed(history) if g.get("best", True)), gens[-1]) if req.gen is None else req.gen
     if gen not in gens:
         raise HTTPException(400, "That generation is not saved.")
     board, sans, counts = _replay(req)
     if game_result(board, counts) is not None:
         raise HTTPException(409, "The game is already over.")
+    if req.opening:                   # Zero knows no openings, so in a lesson it is handed theory
+        trail = []
+        _replay(req, trail)
+        move, options = _lesson_reply(req, board, trail)
+        if move:
+            san = to_san(board, move, generate_legal_moves(board))
+            board.make_move(move)
+            counts[board.hash] = counts.get(board.hash, 0) + 1
+            return {**_describe(board, sans + [san], counts), "move": move.uci(), "move_san": san, "gen": gen,
+                    "value": 0.0, "considered": [], "options": options, "ms": 0}
     import numpy as np
     from zero.mcts import think
     from zero.net import Net
@@ -359,6 +398,13 @@ def zero_move(req: ZeroRequest):
             _zero_nets[gen] = Net.load(os.path.join(_ZERO_DIR, f"gen_{gen:04d}.npz"))
         vary = req.vary and len(req.moves) < 16
         move, info = think(_zero_nets[gen], board, counts, req.sims, np.random.default_rng(), 0.8 if vary else 0.0)
+        if req.opening and board.fullmove_number <= 20:
+            # In a lesson the reply must be worth learning from: Zero chooses, but only among
+            # moves the main engine finds sound.
+            sound = bots.sound_moves(board, counts)
+            if sound and move.uci() not in sound:
+                best = max(sound, key=lambda u: (info["shares"].get(u, 0), sound[u]))
+                move = next(m for m in generate_legal_moves(board) if m.uci() == best)
     legal = generate_legal_moves(board)
     san = to_san(board, move, legal)
     considered = [{"uci": m.uci(), "san": to_san(board, m, legal), "share": round(p, 3)} for m, p in info["considered"]]
@@ -375,6 +421,8 @@ def zero_move(req: ZeroRequest):
 # it uses other CPU cores and a crash there cannot take the game down.
 _TRAIN_DIR = os.path.join(ROOT, "zero", "state")
 _trainer = None
+_stopping = False
+STOP_GRACE_S = 8
 _trainer_lock = threading.Lock()
 _LOCAL = {"localhost", "127.0.0.1", "::1", "testclient", "testserver"}
 
@@ -413,7 +461,7 @@ def _training_state():
         fresh = max((e.stat().st_mtime for e in os.scandir(_TRAIN_DIR) if e.name.endswith(".json")), default=0)
     outside = busy and not mine and _trainer is None and time.time() - fresh < 90
     if busy and not mine and not outside:
-        status["phase"] = "failed" if _trainer is not None and _trainer.returncode else "stopped"
+        status["phase"] = "failed" if _trainer is not None and _trainer.returncode and not _stopping else "stopped"
     return status, mine, outside
 
 
@@ -436,13 +484,51 @@ def zero_training(request: Request):
     return out
 
 
+def _touch():
+    try:
+        with open(os.path.join(_TRAIN_DIR, "app_alive"), "w"):
+            pass
+    except OSError:
+        pass
+
+
+def _keep_alive(proc):
+    """The trainer stops by itself once these touches stop, i.e. when this server is gone."""
+    while proc.poll() is None:
+        _touch()
+        time.sleep(2)
+
+
+def _kill_tree(proc):
+    """End the trainer and all its workers, whatever state they are in."""
+    if proc.poll() is not None:
+        return
+    try:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], stdin=subprocess.DEVNULL,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+        else:
+            os.killpg(proc.pid, signal.SIGKILL)
+    except (OSError, subprocess.SubprocessError):
+        proc.kill()
+
+
+def _stop_for_sure(proc):
+    """Ask first, so it can finish cleanly. If it does not answer, end it: finished rounds
+    are already on disk and files are swapped in whole, so nothing is damaged."""
+    try:
+        proc.wait(STOP_GRACE_S)
+    except subprocess.TimeoutExpired:
+        _kill_tree(proc)
+
+
 class TrainRequest(BaseModel):
     minutes: int = Field(default=30, ge=1, le=720)
 
 
 @app.post("/api/zero/training/start")
 def zero_training_start(req: TrainRequest, request: Request):
-    global _trainer
+    global _trainer, _stopping
     if not _may_train(request):
         raise HTTPException(403, "Zero can only be trained on the computer that runs the engine.")
     with _trainer_lock:
@@ -455,11 +541,14 @@ def zero_training_start(req: TrainRequest, request: Request):
             json.dump({"phase": "starting", "started": time.time(), "ends": time.time() + req.minutes * 60,
                        "gen": None, "games": None, "rounds": 0, "last": None}, f)
         workers = max(1, min(8, (os.cpu_count() or 2) - 1))
-        extra = {"creationflags": subprocess.BELOW_NORMAL_PRIORITY_CLASS} if os.name == "nt" else {}
+        extra = {"creationflags": subprocess.BELOW_NORMAL_PRIORITY_CLASS} if os.name == "nt" else {"start_new_session": True}
+        _touch()
+        _stopping = False
         with open(os.path.join(_TRAIN_DIR, "train.log"), "w") as log:
             _trainer = subprocess.Popen(
                 [sys.executable, "-m", "zero.train", "--from-app", "--minutes", str(req.minutes), "--workers", str(workers)],
-                cwd=ROOT, stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT, **extra)
+                cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, **extra)
+        threading.Thread(target=_keep_alive, args=(_trainer,), daemon=True).start()
     return {"ok": True}
 
 
@@ -472,8 +561,12 @@ def zero_training_stop(req: StopRequest, request: Request):
     """Ask it to finish. Everything up to the last completed round is already saved."""
     if not _may_train(request):
         raise HTTPException(403, "Zero can only be trained on the computer that runs the engine.")
+    global _stopping
     os.makedirs(_TRAIN_DIR, exist_ok=True)
     open(os.path.join(_TRAIN_DIR, "stop"), "w").close()
+    if _trainer is not None and _trainer.poll() is None and not _stopping:
+        _stopping = True
+        threading.Thread(target=_stop_for_sure, args=(_trainer,), daemon=True).start()
     return {"ok": True}
 
 
@@ -542,6 +635,9 @@ def san_to_uci(req: SanRequest):
         board.make_move(match)
     return {"moves": out}
 
+
+# Read the opening theory while the first page loads, so the first move is not slow.
+threading.Thread(target=openings.theory, daemon=True).start()
 
 # The built React app, if it has been built (Docker does this).
 _DIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "frontend", "dist")

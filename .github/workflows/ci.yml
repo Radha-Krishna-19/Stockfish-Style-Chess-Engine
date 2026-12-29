@@ -17,6 +17,18 @@ jobs:
       - name: Perft, search, notation and web API tests
         run: python -m pytest -q
 
+  windows:
+    # Zero's trainer starts worker processes, which behave differently on Windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements-web.txt numpy pytest httpx
+      - run: python -m pytest -q tests/test_zero.py tests/test_web.py
+
   frontend:
     runs-on: ubuntu-latest
     defaults:

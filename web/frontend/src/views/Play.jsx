@@ -9,7 +9,7 @@ import { botMove, coachLook, coachReview, listBots, positionOf, zeroMove } from 
 import { captured, formatScore, moveFor, resultText, START_FEN } from '../lib/game'
 import { accuracyOf, isBad, isNotable, toPgn } from '../lib/review'
 import { sound } from '../lib/sound'
-import { read, recentOpenings, saveGame, saveMistake, useStored, write } from '../lib/store'
+import { coverage, metAt, read, recentOpenings, saveGame, saveMet, saveMistake, useStored, write } from '../lib/store'
 
 const CLOCKS = [['none', 'No clock', 0, 0], ['1+0', '1 min', 60, 0], ['3+2', '3 | 2', 180, 2], ['5+0', '5 min', 300, 0], ['10+0', '10 min', 600, 0]]
 const COACH = [
@@ -17,7 +17,7 @@ const COACH = [
   ['quiet', 'Quiet', 'Reviews every move and gives hints when you ask. Never interrupts.'],
   ['off', 'Off', 'A serious game. No reviews, no hints, no evaluation.'],
 ]
-const ZERO = { id: 'zero', name: 'Zero', blurb: 'Taught itself by playing itself. Still weak, and still learning.' }
+const ZERO = { id: 'zero', name: 'Zero', blurb: 'Taught itself, from the rules alone, by playing itself 160,000 times.' }
 const fmt = (s) => { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}` }
 const cap = (s) => s[0].toUpperCase() + s.slice(1)
 const other = (side) => (side === 'white' ? 'black' : 'white')
@@ -30,10 +30,11 @@ export default function Play({ onReview }) {
     const human = setup.human === 'random' ? (Math.random() < 0.5 ? 'white' : 'black') : setup.human
     const clock = CLOCKS.find((c) => c[0] === setup.clockId)
     write('clock', { white: clock[2], black: clock[2] })
-    setGame({ id: Date.now(), bot: setup.bot, human, clockId: setup.clockId, coach: setup.coach, opening: setup.opening?.name || null, recent: recentOpenings(), moves: [], reviews: {}, ended: null, saved: false })
+    setGame({ id: Date.now(), bot: setup.bot, human, clockId: setup.clockId, coach: setup.coach, opening: setup.opening?.name || null, variations: setup.variations !== false, recent: recentOpenings(), moves: [], reviews: {}, options: {}, ended: null, saved: false })
   }
+  const again = () => setGame((x) => ({ ...x, id: Date.now(), moves: [], reviews: {}, options: {}, ended: null, saved: false }))
   if (!game) return <Setup bots={bots} onStart={start} />
-  return <Game key={game.id} g={game} setGame={setGame} bot={bots.find((b) => b.id === game.bot) || { id: game.bot, name: cap(game.bot) }} onReview={onReview} onNew={() => setGame(null)} />
+  return <Game key={game.id} g={game} setGame={setGame} bot={bots.find((b) => b.id === game.bot) || { id: game.bot, name: cap(game.bot) }} onReview={onReview} onNew={() => setGame(null)} onAgain={again} />
 }
 
 // ------------------------------------------------------------------- new game
@@ -56,13 +57,22 @@ function Setup({ bots, onStart }) {
         <div className="field"><span className="label" id="f-op">Opening</span>
           <div className="seg" role="group" aria-labelledby="f-op">
             <button aria-pressed={!learning} onClick={() => { setLearning(false); set({ opening: null }) }}>Surprise me</button>
-            <button aria-pressed={learning} onClick={() => { setLearning(true); if (s.bot === 'zero') set({ bot: 'otto' }) }}>Learn one</button>
+            <button aria-pressed={learning} onClick={() => { setLearning(true) }}>Learn one</button>
           </div>
-          {learning ? <OpeningPicker value={s.opening} onPick={(o) => set({ opening: o, human: o.side, clockId: 'none', coach: s.coach === 'off' ? 'full' : s.coach, bot: s.bot === 'zero' ? 'otto' : s.bot })} />
+          {learning ? <OpeningPicker value={s.opening} onPick={(o) => set({ opening: o, human: o.side, clockId: 'none', coach: s.coach === 'off' ? 'full' : s.coach })} />
             : <p className="muted small">The bot varies its openings and avoids the ones from your last few games.</p>}
         </div>
+        {learning && (
+          <div className="field"><span className="label" id="f-var">The opponent</span>
+            <div className="seg" role="group" aria-labelledby="f-var">
+              <button aria-pressed={s.variations !== false} onClick={() => set({ variations: true })}>Plays every variation</button>
+              <button aria-pressed={s.variations === false} onClick={() => set({ variations: false })}>Follows the main line</button>
+            </div>
+            <p className="muted small">{s.variations === false ? 'Always goes into the opening, then varies.' : 'Like a real person: usually goes into the opening, sometimes avoids it. Replies you have not faced come first.'}</p>
+          </div>
+        )}
         <div className="field"><span className="label" id="f-side">You play</span>
-          <div className="seg" role="group" aria-labelledby="f-side">{['white', 'black', 'random'].map((v) => <button key={v} aria-pressed={s.human === v} disabled={learning && s.opening && s.opening.side !== v} onClick={() => set({ human: v })}><span className={`swatch ${v}`} />{cap(v)}</button>)}</div>
+          <div className="seg" role="group" aria-labelledby="f-side">{['white', 'black', 'random'].map((v) => <button key={v} aria-pressed={s.human === v} onClick={() => set({ human: v })}><span className={`swatch ${v}`} />{cap(v)}</button>)}</div>
         </div>
         <div className="field"><span className="label" id="f-coach">Coach</span>
           <div className="seg" role="group" aria-labelledby="f-coach">{COACH.map(([v, l]) => <button key={v} aria-pressed={s.coach === v} disabled={learning && v === 'off'} onClick={() => set({ coach: v })}>{l}</button>)}</div>
@@ -78,7 +88,7 @@ function Setup({ bots, onStart }) {
 }
 
 // ----------------------------------------------------------------------- game
-function Game({ g, setGame, bot, onReview, onNew }) {
+function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
   const [pos, setPos] = useState(null)
   const [busy, setBusy] = useState(null)          // 'review' | 'bot' | null
   const [look, setLook] = useState(null)
@@ -100,7 +110,7 @@ function Game({ g, setGame, bot, onReview, onNew }) {
   const fresh = pos && pos.san.length === n       // the server's answer is about the current moves
   const over = Boolean(g.ended || (fresh && pos.result))
   const patch = useCallback((f) => setGame((x) => (x && x.id === g.id ? { ...x, ...f(x) } : x)), [g.id, setGame])
-  const push = useCallback((uci, row) => patch((x) => ({ moves: [...x.moves, uci], reviews: row ? { ...x.reviews, [x.moves.length]: row } : x.reviews })), [patch])
+  const push = useCallback((uci, row, options) => patch((x) => ({ moves: [...x.moves, uci], reviews: row ? { ...x.reviews, [x.moves.length]: row } : x.reviews, options: options?.length ? { ...x.options, [x.moves.length]: options } : x.options })), [patch])
 
   // One step of the game: look up the position, review your move, then let the bot answer.
   useEffect(() => {
@@ -146,12 +156,16 @@ function Game({ g, setGame, bot, onReview, onNew }) {
       setBusy('bot')
       const began = Date.now()
       const left = clock[2] ? Math.max(100, Math.round(timeRef.current[p.turn] * 40)) : undefined
-      const r = cur.bot === 'zero' ? await zeroMove({ moves: cur.moves, vary: true }, signal)
-        : await botMove({ moves: cur.moves, bot: cur.bot, recent: cur.recent, opening: cur.opening || undefined, movetime_ms: left && Math.min(5000, left) }, signal)
+      const here = p.fens[count]
+      const lesson = cur.opening ? { opening: cur.opening, variations: cur.variations !== false, met: metAt(cur.opening, here) } : {}
+      const r = cur.bot === 'zero' ? await zeroMove({ moves: cur.moves, sims: 3200, vary: true, ...lesson }, signal)
+        : await botMove({ moves: cur.moves, bot: cur.bot, recent: cur.recent, ...lesson, movetime_ms: left && Math.min(5000, left) }, signal)
       await new Promise((ok) => { setTimeout(ok, Math.max(0, 450 - (Date.now() - began))) })
       if (signal.aborted) return
       setBusy(null)
-      push(r.move, cur.coach === 'off' ? null : r.review)
+      const options = r.options || r.review?.options
+      if (cur.opening) saveMet(cur.opening, here, options, r.move)
+      push(r.move, cur.coach === 'off' ? null : r.review, options)
     }
     run().catch((e) => { if (e.name !== 'AbortError' && !signal.aborted) { setBusy(null); setError(e.message) } })
     return () => ctl.abort()
@@ -244,6 +258,9 @@ function Game({ g, setGame, bot, onReview, onNew }) {
   if (draw?.threat) arrows.push(arrow(draw.threat, 'rgba(179,38,30,.85)'))
   if (draw?.square) marks[draw.square] = { boxShadow: 'inset 0 0 0 4px #2f7d4f' }
   const score = g.coach === 'off' ? null : row ? row.score_after : look && live ? look.score_cp : (rows.slice(0, ply).filter(Boolean).pop()?.score_after ?? 0)
+  const faced = g.opening && n ? metAt(g.opening, pos?.fens[n - 1] || START_FEN) : {}
+  const others = (g.options?.[n - 1] || []).filter((o) => o.uci !== g.moves[n - 1]).slice(0, 5).map((o) => ({ ...o, met: Boolean(faced[o.uci]) }))
+  const learned = g.opening ? coverage(g.opening) : null
   const myTurn = fresh && live && pos.turn === human && !over && !busy && !warn
   const canPremove = live && !over && !warn && pos && !myTurn && (busy === 'bot' || busy === 'review')
   const lost = captured(fen)
@@ -267,7 +284,8 @@ function Game({ g, setGame, bot, onReview, onNew }) {
       <aside className="side">
         <header className="side-head">
           <span className="opening">{pos?.opening || (n ? 'Your own path' : 'Your move sets the opening')}</span>
-          {accuracy !== null && rows.filter(Boolean).length >= 6 && <span className="muted small">Your accuracy <b>{accuracy.toFixed(0)}%</b></span>}
+          {learned?.known > 0 && <span className="muted small">Replies met <b>{learned.met}</b> of {learned.known}</span>}
+          {!learned && accuracy !== null && rows.filter(Boolean).length >= 6 && <span className="muted small">Your accuracy <b>{accuracy.toFixed(0)}%</b></span>}
         </header>
         <div className="coach" aria-live="polite">
           {error ? <div><p className="error">{error}</p><button onClick={() => setResume((r) => r + 1)}>Try again</button></div>
@@ -280,7 +298,7 @@ function Game({ g, setGame, bot, onReview, onNew }) {
                 <div className={`outcome ${outcome}`}>
                   <h2>{g.ended ? g.ended.text : resultText(pos.result, pos.winner)}</h2>
                   <p className="muted">{Math.ceil(n / 2)} moves{accuracy !== null ? `, ${accuracy.toFixed(0)}% accuracy` : ''}. {outcome === 'win' ? 'Well played.' : outcome === 'loss' ? 'Look for the move where it turned.' : 'Nobody blinked.'}</p>
-                  <div className="row"><button className="cta" disabled={n < 2} onClick={() => onReview({ moves: g.moves, reviews: g.reviews })}>Review the game</button><button onClick={onNew}>New game</button></div>
+                  <div className="row"><button className="cta" disabled={n < 2} onClick={() => onReview({ moves: g.moves, reviews: g.reviews })}>Review the game</button>{g.opening && <button onClick={onAgain}>Another variation</button>}<button onClick={onNew}>New game</button></div>
                 </div>
               ) : (
                 <>
@@ -293,7 +311,7 @@ function Game({ g, setGame, bot, onReview, onNew }) {
                   {!live ? <button onClick={() => go(n)}>Back to the game</button>
                     : g.coach === 'off' ? <p className="muted">{busy === 'bot' ? `${bot.name} is thinking.` : myTurn ? 'Your move.' : ''}</p>
                       : busy === 'bot' ? <p className="muted waiting">{bot.name} is thinking. {premove ? 'Your next move is queued.' : 'You can queue your next move now.'}</p>
-                        : myTurn && <Prompt key={n} look={look} full={g.coach === 'full'} onShow={setDraw} />}
+                        : myTurn && <Prompt key={n} look={look} full={g.coach === 'full'} onShow={setDraw} foe={cap(other(human))} others={others} youLeft={rows.some((r) => r?.off_line)} onAgain={onAgain} />}
                 </>
               )}
         </div>

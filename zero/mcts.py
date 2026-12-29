@@ -127,5 +127,6 @@ def think(net, board, counts=None, sims=120, rng=None, temperature=0.0):
     top = np.argsort(-n)[:3]
     return root.moves[i], {
         "value": float(root.W[i] / max(1, n[i])), "sims": int(n.sum()),
+        "shares": {m.uci(): float(x / max(1, n.sum())) for m, x in zip(root.moves, n)},
         "considered": [(root.moves[j], float(n[j] / max(1, n.sum()))) for j in top if n[j] > 0],
     }

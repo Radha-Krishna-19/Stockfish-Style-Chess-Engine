@@ -37,9 +37,19 @@ BOTS = [
 BY_ID = {b.id: b for b in BOTS}
 
 
-def choose(board, bot, recent=(), only=None, counts=None, movetime=None, rng=random):
+# The opponent in an opening lesson once theory ends: it varies, but plays properly. A bot
+# that blunders on purpose would teach you to expect blunders.
+SPARRING = Bot("sparring", "Sparring", "", 2.2, 14, 8, 30, {})
+
+
+def choose(board, bot, recent=(), counts=None, movetime=None, rng=random):
     """Pick this bot's move. Returns (move, analysis or None, from_book)."""
-    legal_uci = openings.pick(board, bot.taste, recent, only, rng)
+    legal_uci = None if bot is SPARRING else openings.pick(board, bot.taste, recent, rng)
+    if not legal_uci and bot.id not in ("pip", "sparring") and board.fullmove_number <= 12:
+        # past the hand-picked lines, but still known theory: play like someone who knows it
+        known = [(u, c) for u, c in openings.sensible(board) if c <= min(60, bot.cap + 15)]
+        if known:
+            legal_uci = rng.choices([u for u, _ in known], [math.exp(-c / 25) for _, c in known])[0]
     if legal_uci:
         move = next(m for m in _legal(board) if m.uci() == legal_uci)
         return move, None, True
@@ -66,6 +76,15 @@ def choose(board, bot, recent=(), only=None, counts=None, movetime=None, rng=ran
         # even the strongest bot varies between moves that are practically equal
         weights.append(math.exp(-max(-40, lost) / max(bot.spread, 4)))
     return rng.choices([m for m, _ in found], weights)[0], an, False
+
+
+def sound_moves(board, counts=None, seconds=1.2, margin=45):
+    """{uci: score} of the moves the engine finds playable: within `margin` of its best."""
+    an = Analysis(board, seconds * 0.7, 14, seen=counts)
+    if an.best is None:
+        return {}
+    found = an.search.candidates(board, an.score, margin, min(an.depth, 6), seconds * 0.3)
+    return {an.best.uci(): an.score, **{m.uci(): s for m, s in found}}
 
 
 def _legal(board):

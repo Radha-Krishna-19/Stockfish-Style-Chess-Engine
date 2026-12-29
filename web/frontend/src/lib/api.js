@@ -17,7 +17,7 @@ const post = (path, body, signal) => send(path, { method: 'POST', headers: { 'Co
 const get = (path) => send(path)
 
 export const positionOf = ({ fen, moves = [] }, signal) => post('/api/position', { fen, moves }, signal)
-export const botMove = ({ moves, bot, recent, opening, movetime_ms }, signal) => post('/api/bestmove', { moves, bot, recent, opening, movetime_ms }, signal)
+export const botMove = (body, signal) => post('/api/bestmove', body, signal)
 export const analyse = ({ fen, moves = [], movetime_ms = 400 }, signal) => post('/api/analyse', { fen, moves, movetime_ms }, signal)
 export const sanToUci = (san, fen) => post('/api/san-to-uci', { san, fen })
 export const coachLook = ({ fen, moves, opening, movetime_ms }, signal) => post('/api/coach/look', { fen, moves, opening, movetime_ms }, signal)

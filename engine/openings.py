@@ -9,6 +9,8 @@ at random but weighted by its taste, and avoids the openings it played recently.
 Positions are looked up by Zobrist hash without the en passant square, so transpositions
 (the same position reached in a different move order) stay in the book.
 """
+import math
+import os
 import random
 
 from engine.board import Board, ZOBRIST_EP_FILE
@@ -153,38 +155,232 @@ def _build():
 
 
 LINES, _MOVES_AT, _NAMES = _build()
+FEATURED = LINES
 
 
 def name_of(keys):
     """The most specific opening name reached by a game, given key() of its positions in order."""
+    names = theory().names
     for h in reversed(keys):
-        if h in _NAMES:
-            return _NAMES[h]
+        if h in _NAMES or h in names:
+            return _NAMES.get(h) or names[h]
     return None
 
 
-def book_moves(board, only=None):
-    """{uci: [lines]} the book knows here; `only` keeps the lines of one named opening."""
+def _featured_moves(board):
+    """{uci: [lines]} the hand-picked lines contain here."""
     out = {}
     for uci, line in _MOVES_AT.get(key(board), ()):
-        if only is None or line.name == only:
-            out.setdefault(uci, []).append(line)
+        out.setdefault(uci, []).append(line)
     return out
+
+
+def book_moves(board):
+    """Moves that are opening theory here: they lead to a named line."""
+    out = set(_featured_moves(board))
+    names = theory().names
+    for m in generate_legal_moves(board):
+        board.make_move(m)
+        if key(board) in names:
+            out.add(m.uci())
+        board.unmake_move()
+    return out
+
+
+# ---- the whole theory: 3,800 named variations and the sensible replies in each position.
+# tools/build_openings.py makes both files (names: Lichess, public domain; replies: judged
+# by Stockfish). They are read the first time someone needs them.
+_DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+_theory = None
+
+
+class _Theory:
+    def __init__(self):
+        self.names, self.courses, self.listed, self.replies = {}, {}, [], {}
+        try:
+            with open(os.path.join(_DATA, "openings.tsv"), encoding="utf-8") as f:
+                rows = [line.rstrip("\n").split("\t") for line in f]
+            with open(os.path.join(_DATA, "replies.tsv"), encoding="utf-8") as f:
+                for line in f:
+                    k, v = line.rstrip("\n").split("\t")
+                    self.replies[k] = v
+        except OSError:
+            rows = rows if "rows" in locals() else []
+        # rows are sorted by moves, so neighbours share most of their game: undo only the rest
+        board, played, keys = Board(), [], [key(Board())]
+        for name, ucis, pgn in rows:
+            ucis = ucis.split()
+            same = 0
+            while same < min(len(played), len(ucis)) and played[same] == ucis[same]:
+                same += 1
+            while len(played) > same:
+                board.unmake_move()
+                played.pop()
+                keys.pop()
+            for u in ucis[same:]:
+                board.make_move(next(m for m in _pseudo(board, u)))
+                played.append(u)
+                keys.append(key(board))
+            self.names.setdefault(keys[-1], name)
+            self.courses.setdefault(name, []).append((list(keys), ucis))
+            self.listed.append((name, len(ucis), pgn))
+
+
+def _pseudo(board, uci):
+    """The move written as `uci`, trusted to be legal (the data files are checked)."""
+    from engine.movegen import _pseudo_legal_moves
+    return (m for m in _pseudo_legal_moves(board) if m.uci() == uci)
+
+
+def theory():
+    global _theory
+    if _theory is None:
+        _theory = _Theory()
+    return _theory
+
+
+def sensible(board):
+    """[(uci, centipawns worse than the best)] a good player might choose here, best first;
+    empty when the position is not in the table."""
+    row = theory().replies.get(" ".join(board.to_fen().split()[:3]))
+    if not row:
+        return []
+    legal = {m.uci() for m in generate_legal_moves(board)}
+    out = [(u, int(c)) for u, c in (x.split(":") for x in row.split())]
+    return [x for x in out if x[0] in legal]
+
+
+class Course:
+    """One opening as something to learn: its positions, its moves, and where it is reached."""
+
+    def __init__(self, name):
+        self.name, self.moves, self.keys, self.goal = name, {}, set(), set()
+        for ln in FEATURED:
+            if ln.name == name:
+                b, keys = Board(), []
+                for san in ln.sans:
+                    keys.append(key(b))
+                    b.make_move(_parse_san(b, san))
+                self._add(keys + [key(b)], ln.ucis, ln.named_at)
+        if not self.keys:
+            for keys, ucis in theory().courses.get(name, ()):
+                self._add(keys, ucis, len(ucis))
+
+    def _add(self, keys, ucis, goal):
+        self.keys.update(keys)
+        self.goal.add(keys[goal])
+        for k, u in zip(keys, ucis):
+            self.moves.setdefault(k, set()).add(u)
+
+    def reached(self, keys):
+        return any(k in self.goal for k in keys)
+
+
+_courses = {}
+
+
+def course(name):
+    """The Course called `name`, or None if there is no such opening."""
+    if name not in _courses:
+        c = Course(name)
+        if not c.keys:
+            return None
+        _courses[name] = c
+    return _courses[name]
+
+
+OTHER_ORDER = "another move order into the "
+
+
+def moves_in(board, name):
+    """Moves that keep to this opening: the line's own, and any that lead straight to one
+    of its positions. That is how a line reached by another move order is joined."""
+    c = course(name)
+    out = []
+    for m in generate_legal_moves(board):
+        board.make_move(m)
+        if key(board) in c.keys:
+            out.append(m.uci())
+        board.unmake_move()
+    return out
+
+
+def replies_into(board, name):
+    """Replies after which the opponent has a move back into the opening."""
+    out = []
+    for r in generate_legal_moves(board):
+        board.make_move(r)
+        if moves_in(board, name):
+            out.append(r.uci())
+        board.unmake_move()
+    return out
+
+
+def transposing(board, name):
+    """Moves outside the line that still lead back into it after one reply and one more
+    move. In the Alien Gambit 3.Nd2 is as good as 3.Nc3: after 3...dxe4 4.Nxe4 the
+    position is the same. Returns {move: [replies that keep to the opening]}."""
+    direct, out = set(moves_in(board, name)), {}
+    if not direct:
+        return out                         # this game has already left the opening
+    for m in generate_legal_moves(board):
+        if m.uci() in direct:
+            continue
+        board.make_move(m)
+        replies = replies_into(board, name)
+        if replies:
+            out[m.uci()] = replies
+        board.unmake_move()
+    return out
+
+
+def respond(board, name, keys, variations=True, met=None, rng=random):
+    """The opponent's move in a lesson, chosen as a well-prepared human would.
+
+    Until the opening is on the board it plays the line; with `variations` it sometimes
+    goes another good way, because real opponents do. Afterwards it picks among all the
+    sensible replies. `met` {uci: times} holds what the learner has already faced here, and
+    those become less likely, so every variation comes round.
+
+    Returns (uci or None when theory ends, [every reply it could have chosen])."""
+    c, met = course(name), met or {}
+    good = []
+    for u, loss in sensible(board):        # second-rate moves only if people really play them
+        if loss > 45:
+            b = board.copy()
+            b.make_move(next(m for m in _pseudo(b, u)))
+            if key(b) not in theory().names and key(b) not in c.keys:
+                continue
+        good.append((u, loss))
+    weights = {u: math.exp(-loss / 40) for u, loss in good}
+    if not c.reached(keys):
+        line = moves_in(board, name) or replies_into(board, name)
+        if line and not variations:
+            weights = {u: 1.0 for u in line}
+        elif line:
+            others = sum(w for u, w in weights.items() if u not in line)
+            for u in line:                 # stay in the opening about three times out of four
+                weights[u] = max(1.0, 3 * others) / len(line)
+    else:
+        for u in moves_in(board, name):    # the featured lines go on for a few moves
+            weights[u] = max(weights.get(u, 0), 0.5)
+    if not weights:
+        return None, []
+    options = list(weights)
+    pick_from = [weights[u] / (1 + 3 * met.get(u, 0)) for u in options]
+    return rng.choices(options, pick_from)[0], options
 
 
 def _family(name):
     return name.split(":")[0]
 
 
-def pick(board, taste=None, recent=(), only=None, rng=random):
-    """Choose a book move, or None when out of book.
+def pick(board, taste=None, recent=(), rng=random):
+    """Choose a book move for an ordinary game, or None when out of book.
 
     taste:  {tag: weight}, e.g. {"gambit": 4} for a bot that loves gambits.
-    recent: opening names played lately, newest first; their lines become unlikely.
-    only:   the opening the player asked to practise; followed for as long as it matches."""
-    options = book_moves(board, only) if only else {}
-    if not options:
-        options = book_moves(board)
+    recent: opening names played lately, newest first; their lines become unlikely."""
+    options = _featured_moves(board)
     if not options:
         return None
     taste = taste or {}
@@ -212,7 +408,8 @@ def pick(board, taste=None, recent=(), only=None, rng=random):
 
 
 def catalogue():
-    """For the menu: every opening once, with its first moves and character."""
+    """For the menu: every opening once, with its first moves and character. The featured
+    ones come first; the rest of the theory is there to be searched."""
     out = {}
     for ln in LINES:
         if ln.name in out:
@@ -220,5 +417,10 @@ def catalogue():
         kind = "gambit" if "gambit" in ln.tags else "sharp" if "sharp" in ln.tags else "solid"
         moves = " ".join((f"{i // 2 + 1}.{s}" if i % 2 == 0 else s) for i, s in enumerate(ln.sans[:ln.named_at]))
         side = next((t for t in ("white", "black") if t in ln.tags), "white" if ln.named_at % 2 else "black")
-        out[ln.name] = {"name": ln.name, "moves": moves, "kind": kind, "side": side, "note": NOTES.get(ln.name)}
-    return sorted(out.values(), key=lambda o: o["name"])
+        out[ln.name] = {"name": ln.name, "moves": moves, "kind": kind, "side": side, "note": NOTES.get(ln.name), "featured": True}
+    same = set(_NAMES)                     # the featured ones under their Lichess names
+    for name, plies, pgn in theory().listed:
+        if name not in out and plies > 1 and not any(keys[-1] in same for keys, _ in theory().courses[name]):
+            out[name] = {"name": name, "moves": pgn, "kind": "gambit" if "Gambit" in name else "",
+                         "side": "white" if plies % 2 else "black", "note": None, "featured": False}
+    return sorted(out.values(), key=lambda o: (not o["featured"], o["name"]))

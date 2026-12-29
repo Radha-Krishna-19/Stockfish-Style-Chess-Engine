@@ -33,7 +33,7 @@ export default function Zero({ onPlay }) {
         )}
         <h2>How it works</h2>
         <p className="lead">Each round is about 96 games. The search tries moves the network likes, the games show which ones won, and the network learns to like those more. Then it plays again, a little better.</p>
-        <p className="muted">The real AlphaZero played 44 million games on thousands of special chips. This one runs on one computer, so it gets better slowly and stays well below the main engine. Games that hit the move limit are scored by material, a shortcut the original did not need.</p>
+        <p className="muted">The real AlphaZero played 44 million games on thousands of special chips. This one learned from 160,000 on one computer, using a faster copy of this trainer written in C. The button above runs the Python one, so expect small steps. Games that hit the move limit are scored by material, a shortcut the original did not need.</p>
       </section>
     </>
   )

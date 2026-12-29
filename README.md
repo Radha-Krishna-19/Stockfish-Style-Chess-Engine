@@ -33,7 +33,7 @@ openings, bots) stays in Python; the browser draws, keeps your games and sends m
 | Page | What it does |
 |---|---|
 | **Play** | Five bots with different characters, plus Zero. A coach that reviews every move as you play, asks what you see, gives hints in steps and stops you before a blunder. Clocks, premoves, take back, look back through the game. |
-| **Learn an opening** | Pick one of 60+ named openings (the Alien Gambit, the Fried Liver, the Najdorf...). The bot plays the matching side, and the coach asks for the next move of the line. |
+| **Learn an opening** | Choose from 3,160 named openings, as White or Black, against any bot or Zero. The coach asks for the next move of the line, accepts other move orders into the same position, and shows what else the opponent could have played. |
 | **Train** | Your own blunders and missed sacrifices come back as puzzles, plus three sacrifices from Morphy's Opera Game. |
 | **Review** | Any finished game or pasted PGN: a label and a reason for each move, accuracy, an evaluation graph, jumps to mistakes and sacrifices. |
 | **Analyse** | A free board for both sides or any FEN, with the best line and why it is best. |
@@ -53,10 +53,20 @@ behind, but there is real pressure on the king) or simply a lost piece.
 - Sacrifices pay back late, so they get a second, longer search before being called unsound.
 - It thinks while you think, and a request that matters interrupts it at once.
 
+### Learning an opening with all its variations
+
+One memorised line is not an opening. In a lesson the opponent picks among every sensible
+reply, as real people do: it usually goes into the opening and sometimes avoids it, and the
+replies you have not faced yet come first. It never blunders on purpose, whichever bot you
+chose. Names come from the public-domain [Lichess collection](https://github.com/lichess-org/chess-openings)
+(CC0); the table of sensible replies was made once, with Stockfish, by
+`tools/build_openings.py`. Stockfish is not part of the app: past the table, the opponent
+and the coach use this engine.
+
 ### Why the bots do not repeat themselves
 
 An alpha-beta search is deterministic, so it used to answer 1.e4 the same way every game.
-Now a book of named lines, looked up by position hash, is sampled by each bot's taste and
+Now a book of hand-picked lines, looked up by position hash, is sampled by each bot's taste and
 avoids the openings of your last few games. After the book, moves of nearly equal value are
 chosen at random. Weaker bots pick worse moves with a probability that falls as the move
 gets worse, which is closer to a human beginner than a strong engine with less time.
@@ -245,7 +255,7 @@ same five commands could drive it too.
   do with the same algorithms — 15,000 to 20,000 nodes per second, reaching
   depth 5-7 in a few seconds. See LEARNING.md for exactly why (array-based
   board, per-move object allocation) if you want to push past it.
-- No endgame tablebases. The opening book is small and hand-entered.
+- No endgame tablebases. Opening theory is a table; past it the engine is on its own.
 - The coach sees about 5 to 7 half-moves ahead, so it is reliable on tactics and weak on
   long-term plans; it says so when it cannot calculate a sacrifice to the end.
 - The bots' strengths are not calibrated to any rating.

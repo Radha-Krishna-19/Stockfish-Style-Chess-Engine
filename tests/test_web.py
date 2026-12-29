@@ -1,5 +1,9 @@
 """Tests for the web API (FastAPI). The engine itself is tested elsewhere (perft, search)."""
 import json
+import os
+import subprocess
+import sys
+import time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -154,7 +158,7 @@ def test_training_can_only_be_started_from_this_computer(monkeypatch):
 
 def test_training_starts_once_shows_its_games_and_reports_a_crash(monkeypatch, tmp_path):
     class Fake:
-        returncode = None
+        returncode, pid = None, 0
 
         def poll(self):
             return self.returncode
@@ -174,3 +178,76 @@ def test_training_starts_once_shows_its_games_and_reports_a_crash(monkeypatch, t
     after = client.get("/api/zero/training").json()
     assert not after["running"] and after["status"]["phase"] == "failed"
 
+
+def test_stop_ends_even_a_frozen_trainer(monkeypatch, tmp_path):
+    """On Windows the trainer once hung at start and ignored the Stop button."""
+    monkeypatch.setattr(server, "_TRAIN_DIR", str(tmp_path))
+    monkeypatch.setattr(server, "_trainer", None)
+    monkeypatch.setattr(server, "STOP_GRACE_S", 0.5)
+    real = subprocess.Popen
+    frozen = [sys.executable, "-c", "import time; time.sleep(600)"]
+    monkeypatch.setattr(server.subprocess, "Popen", lambda args, **k: real(frozen if "zero.train" in args else args, **k))
+    client.post("/api/zero/training/start", json={"minutes": 5})
+    assert client.get("/api/zero/training").json()["running"]
+    client.post("/api/zero/training/stop", json={})
+    for _ in range(60):
+        after = client.get("/api/zero/training").json()
+        if not after["running"]:
+            break
+        time.sleep(0.25)
+    assert not after["running"] and after["status"]["phase"] == "stopped"
+
+
+@pytest.mark.skipif(not os.environ.get("CI"), reason="starts the real trainer; run on GitHub, on Windows too")
+def test_real_training_shows_games_and_stops(monkeypatch):
+    monkeypatch.setattr(server, "_trainer", None)
+    client.post("/api/zero/training/start", json={"minutes": 5})
+    for _ in range(180):
+        live = client.get("/api/zero/training").json()
+        if live["games"] and len(live["games"][0]["moves"]) > 2:
+            break
+        time.sleep(0.5)
+    assert live["games"], open(os.path.join(server._TRAIN_DIR, "train.log")).read()
+    client.post("/api/zero/training/stop", json={})
+    for _ in range(80):
+        if not client.get("/api/zero/training").json()["running"]:
+            return
+        time.sleep(0.25)
+    pytest.fail("the trainer did not stop")
+
+
+# ---- another move order into the opening being learned
+ALIEN = "Caro-Kann: Alien Gambit"
+
+
+def test_nd2_is_as_good_as_nc3_in_the_alien_gambit():
+    game = ["e2e4", "c7c6", "d2d4", "d7d5", "b1d2"]
+    r = client.post("/api/coach/review", json={"moves": game, "opening": ALIEN, "movetime_ms": 100}).json()
+    assert r["off_line"] is None and r["label"] == "book"
+    paths = [("/api/bestmove", {"bot": "otto"})]
+    if client.get("/api/zero").json()["generations"]:
+        paths.append(("/api/zero/move", {"sims": 10}))
+    for path, extra in paths:
+        assert client.post(path, json={"moves": game, "opening": ALIEN, "variations": False, **extra}).json()["move"] == "d5e4"
+    off = client.post("/api/coach/review", json={"moves": game[:4] + ["f1d3"], "opening": ALIEN, "movetime_ms": 100}).json()
+    assert off["off_line"]
+
+
+def test_zero_follows_the_opening_you_are_learning():
+    if not client.get("/api/zero").json()["generations"]:
+        pytest.skip("Zero has not been trained in this checkout")
+    game = "e2e4 c7c6 d2d4 d7d5 b1c3 d5e4 c3e4 g8f6 e4g5 h7h6 g5f7 e8f7".split()
+    for i in range(1, len(game), 2):
+        r = client.post("/api/zero/move", json={"moves": game[:i], "opening": ALIEN, "variations": False}).json()
+        assert r["move"] == game[i], i
+    assert client.post("/api/zero/move", json={"moves": ["e2e4"], "opening": "nope"}).status_code == 400
+
+
+
+def test_zero_does_not_blunder_in_a_lesson():
+    if not client.get("/api/zero").json()["generations"]:
+        pytest.skip("Zero has not been trained in this checkout")
+    game = "e2e4 e7e6 b1c3 d7d5 d2d4 g8f6 e4e5".split()             # Zero once answered 4...Ke7
+    for _ in range(3):
+        r = client.post("/api/zero/move", json={"moves": game, "opening": "Italian Game", "sims": 40}).json()
+        assert r["move"] in ("f6d7", "f6e4", "f6g8")

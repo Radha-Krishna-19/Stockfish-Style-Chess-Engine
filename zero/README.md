@@ -5,9 +5,11 @@ chess and nothing else: no openings, no piece values, no hand-written evaluation
 
 | File | What it does |
 |---|---|
-| `net.py` | The neural network: forward pass, backpropagation and Adam, written by hand in numpy (about 290,000 weights). Policy: which moves look promising. Value: who is winning. |
+| `net.py` | The neural network: forward pass, backpropagation and Adam, written by hand in numpy (about 520,000 weights). Policy: which moves look promising. Value: who is winning. |
 | `mcts.py` | Monte Carlo tree search with the PUCT rule. The network guides it; there are no random playouts. |
-| `train.py` | The loop: play itself, remember the games, train on them, repeat. |
+| `train.py` | The loop: play itself, remember the games, train on them, repeat. This is what the button in the app runs. |
+| `fast/selfplay.c` | The same loop in C, about fifty times faster on one core. It made the version that ships here. Its move generator is checked with perft. |
+| `fast/convert.py` | Turns a network from the C program into one the Python player loads. |
 | `generations/` | Saved versions and `history.json`, the measured results. |
 
 ## Train it
@@ -23,8 +25,9 @@ Without the app (or double-click `train_zero.bat` on Windows):
 python -m zero.train --minutes 60
 ```
 
-New versions are saved and measured every 5 rounds and at the end of a session, and show up
-on the Zero page by themselves.
+A new version is saved and measured every 5 rounds and at the end of a session, and shows
+up on the Zero page by itself. Practice does not always help, so each new version plays 40
+games against the best one so far, and the app keeps using the better of the two.
 
 The page can only start training on the computer that runs the server, because it uses most
 of the processor. The Docker image turns it off with `ZERO_TRAINING=0`.
@@ -41,10 +44,14 @@ of the processor. The Docker image turns it off with `ZERO_TRAINING=0`.
 
 - A small fully connected network instead of a deep residual convolutional one, and 40
   simulations a move in training instead of 800.
-- Thousands of training games instead of 44 million.
+- 160,000 training games instead of 44 million. They were played by the C program in about
+  two hours on two cores; the Python trainer behind the button is much slower.
 - A game that reaches 60 moves by each side is scored by material, for at most
   half the value of a mate. Without this, nearly every early game on one computer would be
   a meaningless draw. It is a small piece of human knowledge the original did not use.
 
-So it clearly beats its untrained self at winning material, and stays far weaker than the
-main engine.
+## How strong is it?
+
+It wins every game against random moves. In a short match it won 5 of 5 against Stockfish
+limited to 1320, and scored 2 of 10 against Stockfish limited to 1700, which suggests about
+1450 on Stockfish's scale. That is a rough estimate from 15 games, not a rating.

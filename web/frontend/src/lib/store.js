@@ -41,3 +41,17 @@ export function saveMistake(m) {
   write('mistakes', [{ ...m, id, solved: false }, ...all.filter((x) => x.id !== id)].slice(0, 150))
 }
 export const markSolved = (id) => write('mistakes', read('mistakes', []).map((m) => (m.id === id ? { ...m, solved: true } : m)))
+
+// ---- opening lessons: which replies you have already faced, position by position --------
+// { opening: { position: { o: [replies possible], m: { reply: times met } } } }
+const spot = (fen) => fen.split(' ').slice(0, 3).join(' ')
+export const metAt = (opening, fen) => read('courses', {})[opening]?.[spot(fen)]?.m || {}
+export function saveMet(opening, fen, options, uci) {
+  if (!options?.length) return
+  const all = read('courses', {}), mine = all[opening] || {}, k = spot(fen), was = mine[k]?.m || {}
+  write('courses', { ...all, [opening]: { ...mine, [k]: { o: options.map((x) => x.uci), m: { ...was, [uci]: (was[uci] || 0) + 1 } } } })
+}
+export function coverage(opening) {
+  const spots = Object.values(read('courses', {})[opening] || {})
+  return { met: spots.reduce((n, s) => n + s.o.filter((u) => s.m[u]).length, 0), known: spots.reduce((n, s) => n + s.o.length, 0) }
+}

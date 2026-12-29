@@ -117,13 +117,21 @@ def test_recent_openings_are_avoided():
     assert picks.count("e7e5") < 12
 
 
-@pytest.mark.parametrize("bot", [b.id for b in bots.BOTS])
-def test_learning_the_alien_gambit_every_bot_plays_the_caro_kann(bot):
+def keys_of(sans):
+    b, out = Board(), [openings.key(Board())]
+    for s in sans:
+        b.make_move(openings._parse_san(b, s))
+        out.append(openings.key(b))
+    return out
+
+
+def test_learning_the_alien_gambit_the_opponent_plays_the_caro_kann():
     game = "e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nf6 Ng5 h6 Nxf7 Kxf7".split()
     for i in range(1, len(game), 2):
         b = after(" ".join(game[:i]))
-        move, _, booked = bots.choose(b, bots.BY_ID[bot], only=ALIEN)
-        assert booked and move == openings._parse_san(b, game[i])
+        keys = keys_of(game[:i])
+        uci, _ = openings.respond(b, ALIEN, keys, variations=False)
+        assert uci == openings._parse_san(b, game[i]).uci()
 
 
 def test_bots_play_legal_moves_out_of_book():
@@ -148,3 +156,37 @@ def test_a_quiet_position_announces_no_sacrifice(game):
     b = after(game)
     out = coach.look(b, coach.Analysis(b, 1.0), Search())
     assert out["sacrifice"] is None and "sacrifice" not in out["question"]
+
+
+# ---- lessons with every variation
+def test_lesson_opponent_varies_but_only_with_good_moves():
+    game = "e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nf6".split()
+    b, keys = after(" ".join(game[:7])), keys_of(game[:7])
+    good = dict(openings.sensible(b))
+    rng, seen = random.Random(4), set()
+    for _ in range(80):
+        seen.add(openings.respond(b, ALIEN, keys, rng=rng)[0])
+    assert len(seen) >= 3 and "g8f6" in seen and all(u in good for u in seen)
+
+
+def test_replies_already_faced_give_way_to_new_ones():
+    b, keys = after("e4"), keys_of(["e4"])
+    rng = random.Random(5)
+    met = {"c7c6": 30}
+    picks = [openings.respond(b, "Italian Game", keys, met={"e7e5": 30}, rng=rng)[0] for _ in range(60)]
+    assert picks.count("e7e5") < 25 and len(set(picks)) >= 3
+    assert openings.respond(b, ALIEN, keys, variations=False, met=met)[0] == "c7c6"      # the line itself is never skipped
+
+
+def test_every_named_variation_can_be_learned():
+    cat = openings.catalogue()
+    assert len(cat) > 3100 and cat[0]["featured"]
+    c = openings.course("Sicilian Defence: Najdorf Variation, English Attack")
+    assert c.reached(c.goal) and openings.course("no such opening") is None
+
+
+def test_theory_file_holds_only_legal_moves():
+    rows = list(openings.theory().replies.items())
+    for k, row in random.Random(6).sample(rows, 150):
+        legal = {m.uci() for m in generate_legal_moves(Board.from_fen(k + " - 0 1"))}
+        assert {x.split(":")[0] for x in row.split()} <= legal, k

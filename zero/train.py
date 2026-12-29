@@ -42,7 +42,10 @@ STATE = os.path.join(HERE, "state")
 HISTORY = os.path.join(GENERATIONS, "history.json")
 STATUS = os.path.join(STATE, "status.json")
 STOP = os.path.join(STATE, "stop")
+ALIVE = os.path.join(STATE, "app_alive")
 MAX_PLIES = 120
+LEARNING_RATE = 2e-4        # small: it starts from a trained network and must not forget it
+ROUNDS_KEPT = 25
 SHOWN = 6                    # games each worker shows to people watching
 WORTH = {'P': 1, 'N': 3, 'B': 3, 'R': 5, 'Q': 9}
 
@@ -107,9 +110,10 @@ def self_play(args):
             t = x["tree"]
             root, b = t.root, t.board
             pi = root.N / root.N.sum()
-            x["value"] = float(root.W.sum() / root.N.sum()) * (1 if b.side_to_move == 'white' else -1)
+            q = float(root.W.sum() / root.N.sum())
+            x["value"] = q * (1 if b.side_to_move == 'white' else -1)
             x["log"].append((np.array(encode(b), np.int16), np.array([move_index(b, m) for m in root.moves], np.int16),
-                             pi.astype(np.float32), b.side_to_move))
+                             pi.astype(np.float32), b.side_to_move, q))
             w = pi if x["ply"] < 24 else pi ** 4
             x["moves"].append(t.advance(int(g.choice(len(pi), p=w / w.sum()))).uci())
             x["ply"] += 1
@@ -129,7 +133,8 @@ def self_play(args):
                 still.append(x)
             else:
                 ends["plies"] += x["ply"]
-                samples += [(f, m, p, z if s == 'white' else -z) for f, m, p, s in x["log"]]
+                # mostly who won, partly what the search itself thought: less noisy than the result alone
+                samples += [(f, m, p, 0.7 * (z if s == 'white' else -z) + 0.3 * q) for f, m, p, s, q in x["log"]]
                 if window:
                     window.end(x)
         live = still
@@ -147,7 +152,7 @@ def mirror(sample):
     return np.where(f >= 768, f, f ^ 7), np.stack([m[:, 0] ^ 7, ((m[:, 1] - 64) ^ 7) + 64], axis=1), p, z
 
 
-def train(net, buffer, steps, rng, batch=256, lr=1e-3):
+def train(net, buffer, steps, rng, batch=256, lr=LEARNING_RATE):
     lp = lv = 0.0
     for _ in range(steps):
         rows = [mirror(s) if rng.random() < 0.5 else s for s in rng.choices(buffer, k=batch)]
@@ -198,6 +203,11 @@ def arena(pool, a, b, games=20, sims=60, seed=0):
             "lead": round(sum(d for _, d in out) / games, 1)}
 
 
+def best_gen(hist):
+    """The version to play with: the last one that beat the best before it."""
+    return next((g["gen"] for g in reversed(hist) if g.get("best", True)), hist[-1]["gen"])
+
+
 def gen_path(i):
     return os.path.join(GENERATIONS, f"gen_{i:04d}.npz")
 
@@ -215,16 +225,28 @@ class Status:
 
 
 def _stop_with_parent():
-    """Started by the web app: when it closes our input, or dies, finish quickly."""
-    def wait():
-        try:
-            # read the raw descriptor: sys.stdin keeps a lock that forked workers would wait for
-            while os.read(0, 1024):
-                pass
-        except OSError:
-            pass
+    """Started by the web app, which touches a file every two seconds while it lives. When
+    that stops for a while, finish. Several misses in a row are needed, so waking a
+    sleeping laptop is not mistaken for the app having closed.
+
+    (Watching a pipe from the app would be simpler, but on Windows a pending read on
+    standard input freezes every worker process while it starts.)"""
+    def watch():
+        misses = 0
+        while misses < 5:
+            time.sleep(2)
+            try:
+                misses = misses + 1 if time.time() - os.path.getmtime(ALIVE) > 10 else 0
+            except OSError:
+                misses += 1
         open(STOP, "w").close()
-    threading.Thread(target=wait, daemon=True).start()
+    threading.Thread(target=watch, daemon=True).start()
+
+
+def save_latest(net, path):
+    """Written beside the old file and swapped in, so being killed cannot damage it."""
+    net.save(path + ".new.npz", full=True)
+    os.replace(path + ".new.npz", path)
 
 
 def main():
@@ -235,7 +257,7 @@ def main():
     ap.add_argument("--sims", type=int, default=40)
     ap.add_argument("--workers", type=int, default=max(1, cores - (1 if cores > 2 else 0)))
     ap.add_argument("--keep-every", type=int, default=5, help="save and measure every Nth generation")
-    ap.add_argument("--from-app", action="store_true", help="stop when standard input closes")
+    ap.add_argument("--from-app", action="store_true", help="stop when the web app closes")
     a = ap.parse_args()
     os.makedirs(GENERATIONS, exist_ok=True)
     os.makedirs(STATE, exist_ok=True)
@@ -250,19 +272,23 @@ def main():
         _stop_with_parent()
         if hasattr(os, "nice"):
             os.nice(10)                       # the person playing comes first
-    latest, bufp = os.path.join(STATE, "latest.npz"), os.path.join(STATE, "games.pkl")
+    latest, bufp, metap = (os.path.join(STATE, n) for n in ("latest.npz", "games.pkl", "progress.json"))
     hist = json.load(open(HISTORY)) if os.path.exists(HISTORY) else []
-    if os.path.exists(latest) and os.path.exists(bufp):
-        net = Net.load(latest)
-        with open(bufp, "rb") as f:
-            gen, total, buffers = pickle.load(f)
-    elif hist:                                # weights without the training state: carry on from them
-        gen, total, buffers = hist[-1]["gen"], hist[-1]["games"], []
-        net = Net.load(gen_path(gen))
+    meta, buffers = {}, []
+    if os.path.exists(metap) and os.path.exists(latest):
+        meta = json.load(open(metap))
+    if meta and meta["gen"] >= (hist[-1]["gen"] if hist else 0):       # carry on where training stopped
+        gen, total, net = meta["gen"], meta["games"], Net.load(latest)
+        if os.path.exists(bufp):
+            with open(bufp, "rb") as f:
+                buffers = pickle.load(f)
+    elif hist:                                # start from the best saved version
+        gen, total = hist[-1]["gen"], hist[-1]["games"]
+        net = Net.load(gen_path(best_gen(hist)))
     else:
-        net, gen, total, buffers = Net(), 0, 0, []
+        net, gen, total = Net(), 0, 0
         net.save(gen_path(0))
-    net.save(latest, full=True)
+    save_latest(net, latest)
     status = Status(a.minutes, gen, total)
     status.set()
     rng, start = random.Random(time.time()), time.time()
@@ -276,6 +302,11 @@ def main():
         rec["vs_first"] = rec["vs_random"] and arena(pool, gen_path(gen), gen_path(0), seed=1000)
         if not rec["vs_first"]:
             return False
+        if hist:                              # practice does not always help: keep the better one
+            v = arena(pool, gen_path(gen), gen_path(best_gen(hist)), games=40, seed=5000)
+            if not v:
+                return False
+            rec["vs_best"], rec["best"] = v, v["win"] + v["draw"] / 2 >= 21
         hist.append(rec)
         write_json(HISTORY, hist, tries=60)
         print("  measured:", rec, flush=True)
@@ -298,15 +329,17 @@ def main():
             fresh = [s for smp, _ in out for s in smp]
             ends = {k: sum(e[k] for _, e in out) for k in ("mate", "draw", "limit", "plies")}
             gen, total = gen + 1, total + per * a.workers
-            buffers = (buffers + [fresh])[-12:]
+            buffers = (buffers + [fresh])[-ROUNDS_KEPT:]
             flat = [s for b in buffers for s in b]
             t1 = time.time()
             status.set(phase="learning")
             lp, lv = train(net, flat, max(20, len(fresh) * 3 // 256), rng)
-            net.save(latest, full=True)
-            with open(bufp + ".tmp", "wb") as f:
-                pickle.dump((gen, total, buffers), f, pickle.HIGHEST_PROTOCOL)
-            os.replace(bufp + ".tmp", bufp)
+            save_latest(net, latest)
+            write_json(metap, {"gen": gen, "games": total}, tries=60)
+            if gen % 5 == 0:                  # large, so not every round
+                with open(bufp + ".tmp", "wb") as f:
+                    pickle.dump(buffers, f, pickle.HIGHEST_PROTOCOL)
+                os.replace(bufp + ".tmp", bufp)
             status.set(gen=gen, games=total, rounds=status.data["rounds"] + 1,
                        last={"mate": ends["mate"], "draw": ends["draw"], "limit": ends["limit"]})
             print(f"gen {gen}: {total} games so far, {ends['mate']} mates {ends['draw']} draws {ends['limit']} at the limit, "

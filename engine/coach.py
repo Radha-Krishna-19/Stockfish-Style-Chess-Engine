@@ -24,6 +24,7 @@ from engine.tactics import (NAME, VALUE, attackers, attacks_from, best_capture, 
 
 SACRIFICE = 110            # centipawns offered before we call it a sacrifice: more than a pawn
 MIN_DEPTH = 4
+GOOD_THEORY = "good theory"
 LABEL_LIMITS = [("best", 0.4), ("excellent", 2), ("good", 5), ("inaccuracy", 10), ("mistake", 20), ("blunder", 1e9)]
 
 
@@ -297,6 +298,10 @@ def _punishment(board, move, analysis):
 def _explain(board, move, san, an, played, best, loss, label, verdict, offered, best_san, book_name, whose, n_legal):
     if n_legal == 1:
         return f"{san} was the only legal move."
+    if label == "book" and book_name.startswith(openings.OTHER_ORDER):
+        return f"{san} is {book_name}. It leads to the same position."
+    if label == "book" and book_name == GOOD_THEORY:
+        return f"{sentence(board, move, san, whose)} A good move, and known theory."
     if label == "book":
         return f"{san} is a known opening move." if book_name == "opening theory" else f"{san} is a book move: {book_name}."
     ahead = board.copy()
@@ -468,19 +473,30 @@ def look(board, analysis, search, movetime=0.5):
 
 
 def lesson(board, name, keys):
-    """Where a player learning one opening stands: the moves that stay in it."""
-    if not name:
+    """Where a player learning one opening stands, and the good moves here.
+
+    stage "line":  the opening is not on the board yet; `next` are the moves towards it.
+    stage "after": it was reached; `next` is what theory recommends now.
+    stage "left":  the game went another way (usually the opponent's choice)."""
+    if not name or not openings.course(name):
         return None
-    moves = openings.book_moves(board, name)
-    legal = generate_legal_moves(board)
+    reached = openings.course(name).reached(keys)
+    line = openings.moves_in(board, name)
+    if not reached and not line:
+        line = openings.replies_into(board, name)      # one more round away, by another move order
+    stage = "after" if reached else "line" if line else "left"
+    best = [u for u, loss in openings.sensible(board) if loss <= 12][:2]
+    moves = line if stage == "line" else best or line
+    legal = {m.uci(): m for m in generate_legal_moves(board)}
     nxt = []
     for uci in moves:
-        m = next(x for x in legal if x.uci() == uci)
-        nxt.append({"uci": uci, "san": to_san(board, m, legal), "text": sentence(board, m, to_san(board, m, legal))})
+        san = to_san(board, legal[uci], list(legal.values()))
+        nxt.append({"uci": uci, "san": san, "text": sentence(board, legal[uci], san)})
     # the idea behind the opening is told once, at the move that makes it this opening
-    here = openings.name_of(keys)
-    after = [board.copy() for _ in nxt]
-    for b, n in zip(after, nxt):
-        b.make_move(next(x for x in legal if x.uci() == n["uci"]))
-    defining = here != name and any(openings.name_of(keys + [openings.key(b)]) == name for b in after)
-    return {"name": name, "next": nxt, "reached": here == name, "note": openings.NOTES.get(name) if defining else None}
+    defining = False
+    for n in nxt if stage == "line" else ():
+        b = board.copy()
+        b.make_move(legal[n["uci"]])
+        defining = defining or openings.course(name).reached([openings.key(b)])
+    return {"name": name, "stage": stage, "next": nxt, "reached": reached,
+            "note": openings.NOTES.get(name) if defining else None}
