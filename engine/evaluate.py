@@ -123,6 +123,78 @@ def pawn_structure_penalty(board, is_white_side):
     return penalty
 
 
+# What a passed pawn is worth by how many squares it still has to go (index 1 = one step
+# from queening). The endgame column is larger: fewer pieces are left to stop it.
+PASSED_MID = [0, 90, 55, 32, 18, 10, 6]
+PASSED_END = [0, 210, 120, 68, 38, 22, 14]
+
+
+def passed_pawns(board, endgame):
+    """Score for pawns that no enemy pawn can stop, White positive."""
+    grid = board.grid
+    white, black = [], []
+    for r in range(1, 7):
+        row = grid[r]
+        for c in range(8):
+            if row[c] == 'P':
+                white.append((r, c))
+            elif row[c] == 'p':
+                black.append((r, c))
+    if not white and not black:
+        return 0
+    table = PASSED_END if endgame else PASSED_MID
+    score = 0
+    pieces_w = pieces_b = 0
+    kings = {}
+    if endgame:
+        for r in range(8):
+            for c in range(8):
+                p = grid[r][c]
+                if p in 'NBRQ':
+                    pieces_w += 1
+                elif p in 'nbrq':
+                    pieces_b += 1
+                elif p == 'K' or p == 'k':
+                    kings[p] = (r, c)
+    for mine, theirs, sign, step, foe_king, foe_pieces, foe_side in (
+            (white, black, 1, -1, 'k', pieces_b, BLACK), (black, white, -1, 1, 'K', pieces_w, WHITE)):
+        for r, c in mine:
+            if any(abs(ec - c) <= 1 and (er - r) * step > 0 for er, ec in theirs):
+                continue
+            to_go = r if step == -1 else 7 - r
+            value = table[to_go]
+            if grid[r + step][c] != '.':
+                value = value * 3 // 5                        # blockaded
+            elif endgame and not foe_pieces and foe_king in kings:
+                # rule of the square: a lone king too far away never catches the pawn
+                kr, kc = kings[foe_king]
+                goal = 0 if step == -1 else 7
+                reach = max(abs(kr - goal), abs(kc - c)) - (1 if board.side_to_move == foe_side else 0)
+                if reach > to_go:
+                    value += 450
+            score += sign * value
+    return score
+
+
+def mop_up(board, material):
+    """With a decisive lead and few pieces left, push the lone king to the edge and bring
+    ours closer. This is how a won endgame turns into mate instead of shuffling."""
+    if abs(material) < 300:
+        return 0
+    loser, winner = ('k', 'K') if material > 0 else ('K', 'k')
+    where = {}
+    for r in range(8):
+        for c in range(8):
+            if board.grid[r][c] in 'Kk':
+                where[board.grid[r][c]] = (r, c)
+    if len(where) < 2:
+        return 0
+    (lr, lc), (wr, wc) = where[loser], where[winner]
+    edge = max(3 - lr, lr - 4) + max(3 - lc, lc - 4)
+    near = 14 - (abs(lr - wr) + abs(lc - wc))
+    return (8 * edge + 4 * near) * (1 if material > 0 else -1)
+
+
 def king_safety_score(board, is_white_side):
     king_char = 'K' if is_white_side else 'k'
     king_sq = None
@@ -151,15 +223,20 @@ def evaluate(board):
     grid = board.grid
     endgame = is_endgame(board)
     score = 0
+    material = 0
     for r in range(8):
         for c in range(8):
             piece = grid[r][c]
             if piece == '.':
                 continue
             base = PIECE_VALUES.get(piece.upper(), 0)
-            score += base if piece.isupper() else -base
+            material += base if piece.isupper() else -base
             score += piece_square_value(piece, r, c, endgame)
 
+    score += material
+    score += passed_pawns(board, endgame)
+    if endgame:
+        score += mop_up(board, material)
     score -= pawn_structure_penalty(board, True)
     score += pawn_structure_penalty(board, False)
     score += king_safety_score(board, True)

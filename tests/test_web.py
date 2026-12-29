@@ -1,7 +1,10 @@
 """Tests for the web API (FastAPI). The engine itself is tested elsewhere (perft, search)."""
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
+from web import server
 from web.server import app, START_FEN
 
 client = TestClient(app)
@@ -83,3 +86,91 @@ def test_metrics_exposed():
 
 def test_start_fen_constant_matches_engine_start():
     assert client.post("/api/position", json={"fen": START_FEN}).json()["fen"].startswith("rnbqkbnr/pppppppp")
+
+
+# ---- coach, bots, openings, Zero
+def test_position_lists_every_fen_and_the_opening():
+    r = client.post("/api/position", json={"moves": ["e2e4", "c7c6"]}).json()
+    assert len(r["fens"]) == 3 and r["opening"] == "Caro-Kann Defence"
+
+
+def test_board_without_kings_or_with_a_bad_row_is_rejected():
+    for fen in ("8/8/8/8/8/8/8/8 w - - 0 1", "9/8/8/8/8/8/8/K6k w - - 0 1"):
+        assert client.post("/api/position", json={"fen": fen}).status_code == 400
+
+
+def test_bot_reply_comes_with_a_review():
+    r = client.post("/api/bestmove", json={"moves": ["e2e4"], "bot": "pip"}).json()
+    assert r["review"]["uci"] == r["move"] and r["review"]["label"] == "book"
+
+
+def test_unknown_bot_and_opening_are_rejected():
+    assert client.post("/api/bestmove", json={"bot": "nobody"}).status_code == 400
+    assert client.post("/api/bestmove", json={"bot": "pip", "opening": "nothing"}).status_code == 400
+
+
+def test_opening_lesson_points_at_the_next_move_and_notices_leaving():
+    alien = "Caro-Kann: Alien Gambit"
+    look = client.post("/api/coach/look", json={"moves": ["e2e4", "c7c6"], "opening": alien, "movetime_ms": 200}).json()
+    assert [n["san"] for n in look["lesson"]["next"]] == ["d4"]
+    off = client.post("/api/coach/review", json={"moves": ["e2e4", "c7c6", "f1c4"], "opening": alien, "movetime_ms": 200}).json()
+    assert off["off_line"][0]["san"] == "d4"
+    on = client.post("/api/coach/review", json={"moves": ["e2e4", "c7c6", "d2d4"], "opening": alien, "movetime_ms": 200}).json()
+    assert on["off_line"] is None and on["label"] == "book"
+
+
+def test_review_needs_a_legal_last_move():
+    assert client.post("/api/coach/review", json={"moves": []}).status_code == 400
+    assert client.post("/api/coach/review", json={"moves": ["e2e5"]}).status_code == 400
+
+
+def test_opening_catalogue_and_bots():
+    names = {o["name"]: o for o in client.get("/api/openings").json()}
+    assert names["Caro-Kann: Alien Gambit"]["side"] == "white" and len(names) > 50
+    assert len(client.get("/api/bots").json()) == 5
+
+
+def test_zero_plays_a_legal_move():
+    if not client.get("/api/zero").json()["generations"]:
+        pytest.skip("Zero has not been trained in this checkout")
+    r = client.post("/api/zero/move", json={"moves": ["e2e4"], "sims": 20}).json()
+    assert r["move"] and r["turn"] == "white" and -1 <= r["value"] <= 1
+    assert client.post("/api/zero/move", json={"gen": 99998}).status_code == 400
+
+
+# ---- training Zero from the page
+def test_training_can_only_be_started_from_this_computer(monkeypatch):
+    started = []
+    monkeypatch.setattr(server.subprocess, "Popen", lambda *a, **k: started.append(a))
+    url = "/api/zero/training/start"
+    assert client.post(url, json={}, headers={"origin": "https://evil.example"}).status_code == 403
+    assert client.post(url, json={}, headers={"host": "evil.example"}).status_code == 403
+    monkeypatch.setenv("ZERO_TRAINING", "0")
+    assert client.post(url, json={}).status_code == 403
+    assert client.post("/api/zero/training/stop", json={}).status_code == 403
+    assert client.get("/api/zero/training").json()["allowed"] is False
+    assert not started
+
+
+def test_training_starts_once_shows_its_games_and_reports_a_crash(monkeypatch, tmp_path):
+    class Fake:
+        returncode = None
+
+        def poll(self):
+            return self.returncode
+
+    fake = Fake()
+    monkeypatch.setattr(server, "_TRAIN_DIR", str(tmp_path))
+    monkeypatch.setattr(server, "_trainer", None)
+    monkeypatch.setattr(server.subprocess, "Popen", lambda *a, **k: fake)
+    assert client.post("/api/zero/training/start", json={"minutes": 5}).status_code == 200
+    assert client.post("/api/zero/training/start", json={"minutes": 5}).status_code == 409
+    game = {"id": "3-0-0", "moves": ["e2e4"], "fen": "x", "value": 0, "end": None}
+    for worker, rnd in ((0, 3), (1, 3), (2, 2)):               # the last file is from an older round
+        (tmp_path / f"live_{worker}.json").write_text(json.dumps({"round": rnd, "done": 1, "of": 48, "games": [game], "finished": []}))
+    live = client.get("/api/zero/training").json()
+    assert live["running"] and live["of"] == 96 and live["done"] == 2 and len(live["games"]) == 2
+    fake.returncode = 1
+    after = client.get("/api/zero/training").json()
+    assert not after["running"] and after["status"]["phase"] == "failed"
+

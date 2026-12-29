@@ -15,6 +15,9 @@ const PARTS = [
   ['Pruning', 'Null-move pruning (turned off in king-and-pawn endings, where it is unsound) and late move reductions for moves that ordering says are unlikely to matter.'],
   ['Memory', 'A Zobrist-hashed transposition table, so a position reached by a different move order is not searched twice. Killer moves and a history table order the rest.'],
   ['Evaluation', 'Material, piece-square tables that change in the endgame, pawn structure (doubled and isolated pawns), a pawn shield for king safety, and mobility.'],
+  ['Opening book', 'Named lines looked up by position, so transpositions are recognised. Bots pick among them by taste and avoid the ones they played recently.'],
+  ['The coach', 'Labels compare your move with the best one at the same search depth. Every sentence is built from something measured on the board: a capture, a fork, a piece aimed at the king. Sacrifices get a second, longer look.'],
+  ['Zero', 'A separate player: a small neural network in plain numpy and Monte Carlo tree search, trained only by playing itself.'],
 ]
 
 export default function Engine() {
@@ -25,21 +28,21 @@ export default function Engine() {
     try { const a = await analyse({ moves: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4'], movetime_ms: 2000 }); setBench(a) } finally { setBusy(false) }
   }
   return (
-    <section className="engine">
-      <div className="engine-head">
-        <h2>Inside the <em>engine</em></h2>
-        <p className="muted">Written from scratch in Python. No chess library is used anywhere: the board, the rules and the search are all mine.</p>
+    <section className="page">
+      <div>
+        <h1>Inside the <em>engine</em></h1>
+        <p className="lead">Written from scratch in Python. No chess library is used anywhere: the board, the rules and the search are all mine.</p>
       </div>
       <ol className="parts">{PARTS.map(([t, d]) => <li key={t}><b>{t}</b><p>{d}</p></li>)}</ol>
       <div className="engine-grid">
-        <div className="card">
-          <h3>Perft: is every rule right?</h3>
+        <div>
+          <h2>Perft: is every rule right?</h2>
           <p className="muted small">Perft counts every legal move sequence to a fixed depth. These are the published numbers for six standard test positions; the engine's test suite checks it reproduces every one exactly.</p>
           <table className="perft"><thead><tr><th>Position</th><th>Depth</th><th>Positions</th></tr></thead>
             <tbody>{PERFT.flatMap(([n, rows]) => rows.map(([d, c], i) => <tr key={n + d}><td>{i ? '' : n}</td><td>{d}</td><td>{c.toLocaleString('en-IN')}</td></tr>))}</tbody></table>
         </div>
-        <div className="card">
-          <h3>Speed, measured now</h3>
+        <div>
+          <h2>Speed, measured now</h2>
           <p className="muted small">Runs a two-second search on this server, from the Italian Game.</p>
           <button className="cta" onClick={run} disabled={busy}>{busy ? 'Searching…' : 'Run the benchmark'}</button>
           {bench && (

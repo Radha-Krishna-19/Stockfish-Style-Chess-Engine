@@ -136,6 +136,7 @@ class Board:
         prev_castling = dict(self.castling_rights)
         prev_ep = self.en_passant
         prev_halfmove = self.halfmove_clock
+        prev_hash = self.hash
         is_ep_capture = False
         rook_move = None  # (from, to) of a castling rook, for undo
 
@@ -220,7 +221,7 @@ class Board:
             'move': move, 'piece': piece, 'captured': captured,
             'is_ep_capture': is_ep_capture, 'rook_move': rook_move,
             'prev_castling': prev_castling, 'prev_ep': prev_ep,
-            'prev_halfmove': prev_halfmove,
+            'prev_halfmove': prev_halfmove, 'prev_hash': prev_hash,
         })
 
     def unmake_move(self):
@@ -252,7 +253,7 @@ class Board:
         self.side_to_move = self.enemy_side()
         if self.side_to_move == BLACK:
             self.fullmove_number -= 1
-        self.hash = self._compute_hash()
+        self.hash = info['prev_hash']
 
     # ------------------------------------------------------------ null move
     # A "null move" is search jargon, not a chess rule: it means "pass the

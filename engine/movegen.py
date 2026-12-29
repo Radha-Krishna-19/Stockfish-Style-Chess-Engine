@@ -1,10 +1,8 @@
 """
 Fully legal move generation.
 
-Pseudo-legal moves are generated per-piece, then filtered by actually
-playing each one on the board and checking whether it leaves the mover's
-own king in check (the classic simple approach -- correct, and fast enough
-at 8x8-array scale). This is the piece the original project was missing:
+Pseudo-legal moves are generated per-piece, then filtered: any move that
+could expose the mover's own king is played on the board and checked. This is the piece the original project was missing:
 it only ever generated pseudo-legal moves, which allowed "moving into
 check" as a legal move.
 """
@@ -196,17 +194,48 @@ def _castling_moves(board, side):
     return moves
 
 
-def generate_legal_moves(board):
-    """All fully legal moves for the side to move: pseudo-legal, filtered by
-    playing each one and rejecting any that leave the mover's own king in check."""
+def _filter_legal(board, moves):
+    """Drop moves that leave the mover's own king in check.
+
+    Playing a move to test it is slow, so it is only done when the move could matter: the
+    king itself moves, we are in check, it is en passant (two pawns leave one rank), or
+    the piece stands on a line with its own king and so might be pinned. Any other move
+    cannot expose the king. Perft checks that this shortcut is exact."""
     side = board.side_to_move
+    king = board.find_king(side)
+    if king is None:
+        return []
+    kr, kc = king
+    must_test = in_check(board, side)
     legal = []
-    for m in _pseudo_legal_moves(board):
+    for m in moves:
+        r, c = m.from_sq
+        if not (must_test or (r, c) == king or r == kr or c == kc or abs(r - kr) == abs(c - kc)
+                or m.to_sq == board.en_passant):
+            legal.append(m)
+            continue
         board.make_move(m)
         if not in_check(board, side):
             legal.append(m)
         board.unmake_move()
     return legal
+
+
+def generate_legal_moves(board):
+    """All fully legal moves for the side to move."""
+    return _filter_legal(board, _pseudo_legal_moves(board))
+
+
+def generate_legal_captures(board):
+    """Legal captures only."""
+    return _filter_legal(board, [m for m in _pseudo_legal_moves(board) if is_capture(board, m)])
+
+
+def generate_forcing_moves(board):
+    """Captures and queen promotions: all that quiescence search looks at. Promotions
+    matter as much as captures; leaving them out hides a pawn about to queen."""
+    return _filter_legal(board, [m for m in _pseudo_legal_moves(board)
+                                 if (m.promotion in 'Qq' if m.promotion else is_capture(board, m))])
 
 
 def is_capture(board, move):

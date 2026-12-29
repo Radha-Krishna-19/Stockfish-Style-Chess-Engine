@@ -6,12 +6,16 @@ in the Python engine; the browser only draws the board.
 
 Run:  uvicorn web.server:app --port 8000
 """
+import json
 import os
+import subprocess
 import sys
 import threading
 import time
+from collections import OrderedDict
+from contextlib import contextmanager
 
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, Counter, Histogram, generate_latest
@@ -26,6 +30,7 @@ from engine.movegen import generate_legal_moves, in_check  # noqa: E402
 from engine.notation import to_san  # noqa: E402
 from engine.rules import game_result, winner_side  # noqa: E402
 from engine.search import Search, MATE_THRESHOLD  # noqa: E402
+from engine import bots, coach, openings  # noqa: E402
 from engine.evaluate import CHECKMATE_SCORE  # noqa: E402
 from engine.rules import CHECKMATE  # noqa: E402
 
@@ -64,15 +69,63 @@ class SearchRequest(Position):
     movetime_ms: int | None = Field(default=None, ge=50, le=MAX_MOVETIME_MS)
 
 
-def _replay(pos: Position):
-    """Returns (board, sans, hash_counts). Raises 400 on a bad FEN or illegal move."""
+_background = None                # the coach's look-ahead, which any real request may interrupt
+_analyses = OrderedDict()         # position key -> finished Analysis, so judging a move is quick
+KEEP_ANALYSES = 24
+
+
+@contextmanager
+def _engine(background=False):
+    """Take the engine. A player's request does not wait for the coach to finish musing:
+    it stops that search and uses whatever it had found."""
+    global _background
+    if not background and _background is not None:
+        _background.stop_requested = True
+    if not _search_lock.acquire(timeout=SEARCH_WAIT_S):
+        BUSY.inc()
+        raise HTTPException(503, "The engine is busy. Try again in a moment.")
+    try:
+        yield
+    finally:
+        _background = None
+        _search_lock.release()
+
+
+def _analysis(board, movetime, counts, background=False):
+    """Analysis of this position, reused if it is recent and deep enough. Hold the engine."""
+    global _background
+    key = (board.hash, board.halfmove_clock, frozenset(counts))      # the past matters: repeating it is a draw
+    hit = _analyses.get(key)
+    if hit and hit[0] >= movetime * 0.99:
+        _analyses.move_to_end(key)
+        return hit[1]
+    search = Search()
+    if background:
+        _background = search
+    an = coach.Analysis(board, movetime, 14, search, counts)
+    if background and search.stop_requested and an.depth < 3:
+        return an                                   # interrupted too early to be worth keeping
+    _analyses[key] = (movetime, an)
+    while len(_analyses) > KEEP_ANALYSES:
+        _analyses.popitem(last=False)
+    return an
+
+
+def _replay(pos: Position, trail=None):
+    """Returns (board, sans, hash_counts). Raises 400 on a bad FEN or illegal move.
+    `trail`, if given, collects (fen, opening-book key) of every position on the way."""
     try:
         board = Board.from_fen(pos.fen)
     except Exception:
         BAD.inc()
         raise HTTPException(400, "That position (FEN) is not valid.")
     sans = []
+    if board.find_king("white") is None or board.find_king("black") is None or any(len(r) != 8 for r in board.grid) or len(board.grid) != 8:
+        BAD.inc()
+        raise HTTPException(400, "That position (FEN) is not valid.")
     counts = {board.hash: 1}
+    if trail is not None:
+        trail.append((board.to_fen(), openings.key(board)))
     for uci in pos.moves:
         legal = generate_legal_moves(board)
         match = next((m for m in legal if m.uci() == uci.lower()), None)
@@ -82,6 +135,8 @@ def _replay(pos: Position):
         sans.append(to_san(board, match, legal))
         board.make_move(match)
         counts[board.hash] = counts.get(board.hash, 0) + 1
+        if trail is not None:
+            trail.append((board.to_fen(), openings.key(board)))
     return board, sans, counts
 
 
@@ -111,40 +166,82 @@ def metrics():
 
 @app.post("/api/position")
 def position(pos: Position):
-    board, sans, counts = _replay(pos)
-    return _describe(board, sans, counts)
+    trail = []
+    board, sans, counts = _replay(pos, trail)
+    out = _describe(board, sans, counts)
+    out["fens"] = [f for f, _ in trail]
+    out["opening"] = openings.name_of([h for _, h in trail])
+    return out
+
+
+class BotRequest(SearchRequest):
+    bot: str | None = Field(default=None, max_length=20)
+    recent: list[str] = Field(default_factory=list, max_length=12)     # openings played lately
+    opening: str | None = Field(default=None, max_length=60)           # opening being learned
+
+
+@app.get("/api/bots")
+def list_bots():
+    return [{"id": b.id, "name": b.name, "blurb": b.blurb} for b in bots.BOTS]
+
+
+@app.get("/api/openings")
+def list_openings():
+    return openings.catalogue()
+
+
+def _bot_move(req, board, counts, trail):
+    """A bot's move, with the same review a player's move gets."""
+    bot = bots.BY_ID.get(req.bot)
+    if bot is None:
+        raise HTTPException(400, "Unknown bot.")
+    if req.opening and req.opening not in {ln.name for ln in openings.LINES}:
+        raise HTTPException(400, "Unknown opening.")
+    seconds = req.movetime_ms / 1000.0 if req.movetime_ms else None
+    with _engine():
+        move, an, booked = bots.choose(board, bot, req.recent, req.opening, counts, seconds)
+        if move is None:
+            raise HTTPException(409, "No legal moves.")
+        if an is None:
+            an = coach.Analysis(board, 0.15, 4, seen=counts)
+        name = None
+        if booked:
+            after = board.copy()
+            after.make_move(move)
+            name = openings.name_of([h for _, h in trail] + [openings.key(after)]) or "opening theory"
+        row = coach.review(board, move, an, 0.3, name, "its")
+    return move, an, row
 
 
 @app.post("/api/bestmove")
-def bestmove(req: SearchRequest):
+def bestmove(req: BotRequest):
     level = req.level.lower()
     if level not in LEVELS:
         raise HTTPException(400, "Unknown level.")
-    board, sans, counts = _replay(req)
+    trail = []
+    board, sans, counts = _replay(req, trail)
     if game_result(board, counts) is not None:
         raise HTTPException(409, "The game is already over.")
-    movetime, depth = LEVELS[level]
-    if req.movetime_ms:
-        movetime = min(movetime, req.movetime_ms / 1000.0)
 
-    if not _search_lock.acquire(timeout=SEARCH_WAIT_S):
-        BUSY.inc()
-        raise HTTPException(503, "The engine is busy. Try again in a moment.")
-    try:
-        started = time.time()
-        move, info = Search().find_best_move(board, time_limit_s=movetime, max_depth=depth)
-        elapsed = time.time() - started
-    finally:
-        _search_lock.release()
-    SEARCHES.labels(level).inc()
+    started, row = time.time(), None
+    if req.bot:
+        move, an, row = _bot_move(req, board, counts, trail)
+        white_cp, info = row["score_after"], {"depth": an.depth, "nodes": an.nodes}
+    else:
+        movetime, depth = LEVELS[level]
+        if req.movetime_ms:
+            movetime = min(movetime, req.movetime_ms / 1000.0)
+        with _engine():
+            move, info = Search().find_best_move(board, time_limit_s=movetime, max_depth=depth, seen=counts)
+        if move is None:
+            raise HTTPException(409, "No legal moves.")
+        score = info.get("score", 0)
+        white_cp = score if board.side_to_move == "white" else -score
+    elapsed = time.time() - started
+    SEARCHES.labels(req.bot or level).inc()
     SEARCH_SECONDS.observe(elapsed)
-    if move is None:
-        raise HTTPException(409, "No legal moves.")
 
-    legal = generate_legal_moves(board)
-    san = to_san(board, move, legal)
-    score = info.get("score", 0)
-    white_cp = score if board.side_to_move == "white" else -score
+    san = to_san(board, move, generate_legal_moves(board))
     board.make_move(move)
     after_counts = dict(counts)
     after_counts[board.hash] = after_counts.get(board.hash, 0) + 1
@@ -156,34 +253,234 @@ def bestmove(req: SearchRequest):
         "depth": info.get("depth", 0),
         "nodes": info.get("nodes", 0),
         "ms": int(elapsed * 1000),
+        "review": row,
     })
     return out
 
 
-# The built React app, if it has been built (Docker does this).
+# --------------------------------------------------------------------- coach
+class CoachRequest(Position):
+    movetime_ms: int = Field(default=800, ge=50, le=MAX_MOVETIME_MS)
+    opening: str | None = Field(default=None, max_length=60)
+
+
+@app.post("/api/coach/look")
+def coach_look(req: CoachRequest):
+    """The position through the coach's eyes, before you move. Runs in the background:
+    the moment you play, it is interrupted."""
+    global _background
+    trail = []
+    board, _, counts = _replay(req, trail)
+    if game_result(board, counts) is not None:
+        raise HTTPException(409, "The game is already over.")
+    keys = [k for _, k in trail]
+    seconds = req.movetime_ms / 1000.0
+    with _engine(background=True):
+        an = _analysis(board, seconds, counts, background=True)
+        search = Search()
+        _background = search
+        out = coach.look(board, an, search, seconds * 0.6)
+    out["lesson"] = coach.lesson(board, req.opening, keys)
+    return out
+
+
+@app.post("/api/coach/review")
+def coach_review(req: CoachRequest):
+    """Judge the last move of `moves`: label, why, what was better, and whether it left
+    the opening being learned."""
+    if not req.moves:
+        raise HTTPException(400, "There is no move to review.")
+    trail = []
+    board, _, counts = _replay(Position(fen=req.fen, moves=req.moves[:-1]), trail)
+    move = next((m for m in generate_legal_moves(board) if m.uci() == req.moves[-1].lower()), None)
+    if move is None:
+        BAD.inc()
+        raise HTTPException(400, f"Illegal move: {req.moves[-1][:8]}")
+    seconds = req.movetime_ms / 1000.0
+    keys = [k for _, k in trail]
+    name = None
+    if move.uci() in openings.book_moves(board):
+        after = board.copy()
+        after.make_move(move)
+        name = openings.name_of(keys + [openings.key(after)]) or "opening theory"
+    with _engine():
+        an = _analysis(board, seconds, counts)
+        row = coach.review(board, move, an, seconds, name)
+    plan = coach.lesson(board, req.opening, keys)
+    row["off_line"] = plan["next"] if plan and plan["next"] and move.uci() not in {n["uci"] for n in plan["next"]} else None
+    return row
+
+
+# --------------------------------------------------------------------- Zero
+_ZERO_DIR = os.path.join(ROOT, "zero", "generations")
+_zero_nets = {}
+
+
+def _zero_history():
+    try:
+        with open(os.path.join(_ZERO_DIR, "history.json")) as f:
+            return [g for g in json.load(f) if os.path.isfile(os.path.join(_ZERO_DIR, f"gen_{g['gen']:04d}.npz"))]
+    except (OSError, ValueError):
+        return []
+
+
+@app.get("/api/zero")
+def zero_info():
+    """The self-taught player: its saved generations and how each one measured up."""
+    return {"generations": _zero_history()}
+
+
+class ZeroRequest(Position):
+    gen: int | None = Field(default=None, ge=0, le=99999)
+    sims: int = Field(default=300, ge=10, le=800)
+    vary: bool = False
+
+
+@app.post("/api/zero/move")
+def zero_move(req: ZeroRequest):
+    history = _zero_history()
+    if not history:
+        raise HTTPException(503, "Zero has not been trained yet. Run: python -m zero.train --minutes 60")
+    gens = [g["gen"] for g in history]
+    gen = gens[-1] if req.gen is None else req.gen
+    if gen not in gens:
+        raise HTTPException(400, "That generation is not saved.")
+    board, sans, counts = _replay(req)
+    if game_result(board, counts) is not None:
+        raise HTTPException(409, "The game is already over.")
+    import numpy as np
+    from zero.mcts import think
+    from zero.net import Net
+    started = time.time()
+    with _engine():
+        if gen not in _zero_nets:
+            if len(_zero_nets) >= 6:
+                _zero_nets.pop(next(iter(_zero_nets)))
+            _zero_nets[gen] = Net.load(os.path.join(_ZERO_DIR, f"gen_{gen:04d}.npz"))
+        vary = req.vary and len(req.moves) < 16
+        move, info = think(_zero_nets[gen], board, counts, req.sims, np.random.default_rng(), 0.8 if vary else 0.0)
+    legal = generate_legal_moves(board)
+    san = to_san(board, move, legal)
+    considered = [{"uci": m.uci(), "san": to_san(board, m, legal), "share": round(p, 3)} for m, p in info["considered"]]
+    value = info["value"] if board.side_to_move == "white" else -info["value"]
+    board.make_move(move)
+    counts[board.hash] = counts.get(board.hash, 0) + 1
+    out = _describe(board, sans + [san], counts)
+    out.update({"move": move.uci(), "move_san": san, "gen": gen, "value": round(value, 3),
+                "considered": considered, "ms": int((time.time() - started) * 1000)})
+    return out
+
+
+# ---- training Zero from the page. The trainer is a separate program (zero/train.py), so
+# it uses other CPU cores and a crash there cannot take the game down.
+_TRAIN_DIR = os.path.join(ROOT, "zero", "state")
+_trainer = None
+_trainer_lock = threading.Lock()
+_LOCAL = {"localhost", "127.0.0.1", "::1", "testclient", "testserver"}
+
+
+def _host(value):
+    """The host name in a Host or Origin header, without scheme or port."""
+    value = value.split("://")[-1]
+    return value[1:].split("]")[0] if value.startswith("[") else value.split(":")[0]
+
+
+def _may_train(request):
+    """Training keeps every core busy for as long as asked, so only the person at this
+    computer may start it: never a visitor of a hosted copy (the Docker image sets
+    ZERO_TRAINING=0), nor another web site open in the same browser."""
+    if os.environ.get("ZERO_TRAINING", "1") == "0" or not request.client or request.client.host not in _LOCAL:
+        return False
+    origin = request.headers.get("origin")
+    return _host(request.headers.get("host", "")) in _LOCAL and (origin is None or _host(origin) in _LOCAL)
+
+
+def _read_json(path):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def _training_state():
+    status = _read_json(os.path.join(_TRAIN_DIR, "status.json"))
+    mine = _trainer is not None and _trainer.poll() is None
+    busy = bool(status) and status["phase"] not in ("done", "stopped", "failed")
+    # started from train_zero.bat instead: believe it while its files keep changing
+    fresh = 0.0
+    if busy and not mine and os.path.isdir(_TRAIN_DIR):
+        fresh = max((e.stat().st_mtime for e in os.scandir(_TRAIN_DIR) if e.name.endswith(".json")), default=0)
+    outside = busy and not mine and _trainer is None and time.time() - fresh < 90
+    if busy and not mine and not outside:
+        status["phase"] = "failed" if _trainer is not None and _trainer.returncode else "stopped"
+    return status, mine, outside
+
+
+@app.get("/api/zero/training")
+def zero_training(request: Request):
+    """What the trainer is doing and the games it is playing right now."""
+    status, mine, outside = _training_state()
+    out = {"allowed": _may_train(request), "running": mine or outside, "outside": outside, "status": status,
+           "done": 0, "of": 0, "games": [], "finished": []}
+    if (mine or outside) and os.path.isdir(_TRAIN_DIR):
+        live = [_read_json(os.path.join(_TRAIN_DIR, n)) for n in sorted(os.listdir(_TRAIN_DIR)) if n.startswith("live_") and n.endswith(".json")]
+        live = [w for w in live if w]
+        newest = max((w["round"] for w in live), default=0)
+        live = [w for w in live if w["round"] == newest]
+        out["done"], out["of"] = sum(w["done"] for w in live), sum(w["of"] for w in live)
+        # take games from each worker in turn, so the page shows six whatever the core count
+        lanes = [w["games"] for w in live]
+        out["games"] = [lane[i] for i in range(6) for lane in lanes if i < len(lane)][:6]
+        out["finished"] = [g for w in live for g in w["finished"]][-12:]
+    return out
+
+
+class TrainRequest(BaseModel):
+    minutes: int = Field(default=30, ge=1, le=720)
+
+
+@app.post("/api/zero/training/start")
+def zero_training_start(req: TrainRequest, request: Request):
+    global _trainer
+    if not _may_train(request):
+        raise HTTPException(403, "Zero can only be trained on the computer that runs the engine.")
+    with _trainer_lock:
+        _, mine, outside = _training_state()
+        if mine or outside:
+            raise HTTPException(409, "Zero is already training.")
+        os.makedirs(_TRAIN_DIR, exist_ok=True)
+        status = os.path.join(_TRAIN_DIR, "status.json")
+        with open(status, "w") as f:
+            json.dump({"phase": "starting", "started": time.time(), "ends": time.time() + req.minutes * 60,
+                       "gen": None, "games": None, "rounds": 0, "last": None}, f)
+        workers = max(1, min(8, (os.cpu_count() or 2) - 1))
+        extra = {"creationflags": subprocess.BELOW_NORMAL_PRIORITY_CLASS} if os.name == "nt" else {}
+        with open(os.path.join(_TRAIN_DIR, "train.log"), "w") as log:
+            _trainer = subprocess.Popen(
+                [sys.executable, "-m", "zero.train", "--from-app", "--minutes", str(req.minutes), "--workers", str(workers)],
+                cwd=ROOT, stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT, **extra)
+    return {"ok": True}
+
+
+class StopRequest(BaseModel):
+    pass
+
+
+@app.post("/api/zero/training/stop")
+def zero_training_stop(req: StopRequest, request: Request):
+    """Ask it to finish. Everything up to the last completed round is already saved."""
+    if not _may_train(request):
+        raise HTTPException(403, "Zero can only be trained on the computer that runs the engine.")
+    os.makedirs(_TRAIN_DIR, exist_ok=True)
+    open(os.path.join(_TRAIN_DIR, "stop"), "w").close()
+    return {"ok": True}
+
+
 class AnalyseRequest(Position):
     movetime_ms: int = Field(default=400, ge=50, le=MAX_MOVETIME_MS)
     max_depth: int = Field(default=12, ge=1, le=30)
     pv_length: int = Field(default=8, ge=0, le=20)
-
-
-def _principal_variation(search, board, first, limit):
-    """Best line: the engine's chosen move, then each next move from its transposition table."""
-    b = board.copy()
-    line = []
-    move = first
-    seen = set()
-    while move is not None and len(line) < limit and b.hash not in seen:
-        seen.add(b.hash)
-        legal = generate_legal_moves(b)
-        match = next((m for m in legal if m.uci() == move.uci()), None)
-        if match is None:
-            break
-        line.append((match.uci(), to_san(b, match, legal)))
-        b.make_move(match)
-        entry = search.tt.get(b.hash)
-        move = entry.get("move") if entry else None
-    return line
 
 
 @app.post("/api/analyse")
@@ -200,36 +497,23 @@ def analyse(req: AnalyseRequest):
         return {"fen": board.to_fen(), "score_cp": cp, "mate": result == CHECKMATE, "best": None,
                 "best_san": None, "pv": [], "pv_san": [], "depth": 0, "nodes": 0, "ms": 0, "result": result}
 
-    if not _search_lock.acquire(timeout=SEARCH_WAIT_S):
-        BUSY.inc()
-        raise HTTPException(503, "The engine is busy. Try again in a moment.")
-    try:
+    with _engine():
         started = time.time()
-        search = Search()
-        move, info = search.find_best_move(board, time_limit_s=req.movetime_ms / 1000.0, max_depth=req.max_depth)
-        if info.get("forced"):
-            # one legal move: the engine does not search, so score the position after it instead
-            child = board.copy()
-            child.make_move(move)
-            if game_result(child) is None:
-                _, cinfo = search.find_best_move(child, time_limit_s=req.movetime_ms / 1000.0, max_depth=req.max_depth)
-                info = {**cinfo, "score": -cinfo.get("score", 0)}
-        line = _principal_variation(search, board, move, req.pv_length)
+        an = coach.Analysis(board, req.movetime_ms / 1000.0, req.max_depth, seen=counts)
         elapsed = time.time() - started
-    finally:
-        _search_lock.release()
-    score = info.get("score", 0)
-    white_cp = score if board.side_to_move == "white" else -score
+    line = [(m.uci(), n) for m, n in an.pv[:req.pv_length]]
+    white_cp = an.score if board.side_to_move == "white" else -an.score
     return {
         "fen": board.to_fen(),
         "score_cp": white_cp,
-        "mate": abs(score) >= MATE_THRESHOLD,
-        "best": move.uci() if move else None,
-        "best_san": line[0][1] if line else None,
+        "mate": abs(an.score) >= MATE_THRESHOLD,
+        "best": an.best.uci() if an.best else None,
+        "best_san": an.pv[0][1] if an.pv else None,
+        "why": coach.sentence(board, an.best, an.pv[0][1], limit=3) if an.pv else None,
         "pv": [u for u, _ in line],
-        "pv_san": [s for _, s in line],
-        "depth": info.get("depth", 0),
-        "nodes": info.get("nodes", 0),
+        "pv_san": [n for _, n in line],
+        "depth": an.depth,
+        "nodes": an.nodes,
         "ms": int(elapsed * 1000),
         "result": None,
     }
@@ -259,6 +543,7 @@ def san_to_uci(req: SanRequest):
     return {"moves": out}
 
 
+# The built React app, if it has been built (Docker does this).
 _DIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "frontend", "dist")
 if os.path.isdir(_DIST):
     app.mount("/assets", StaticFiles(directory=os.path.join(_DIST, "assets")), name="assets")

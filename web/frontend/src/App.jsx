@@ -1,38 +1,52 @@
 import { useEffect, useState } from 'react'
-import Play from './views/Play'
-import Review from './views/Review'
+import Settings from './components/Settings'
+import { trainingState } from './lib/api'
+import { read, write } from './lib/store'
 import Analyse from './views/Analyse'
 import Engine from './views/Engine'
-import Icon from './components/Icon'
-import { setSound, soundOn } from './lib/sound'
+import Games from './views/Games'
+import Play from './views/Play'
+import Review from './views/Review'
+import Train from './views/Train'
+import Zero from './views/Zero'
 
-const TABS = [['play', 'Play'], ['review', 'Review'], ['analyse', 'Analyse'], ['engine', 'Engine']]
+const TABS = [['play', 'Play'], ['train', 'Train'], ['review', 'Review'], ['analyse', 'Analyse'], ['games', 'Games'], ['zero', 'Zero'], ['engine', 'Engine']]
 const fromHash = () => { const h = location.hash.slice(1); return TABS.some(([k]) => k === h) ? h : 'play' }
 
 export default function App() {
   const [tab, setTab] = useState(fromHash)
-  const [reviewMoves, setReviewMoves] = useState(null)
-  const [snd, setSnd] = useState(soundOn())
+  const [reviewing, setReviewing] = useState(null)
   useEffect(() => { const f = () => setTab(fromHash()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
-  const go = (t) => { location.hash = t; setTab(t) }
+  const [learning, setLearning] = useState(false)      // Zero trains in the background: say so on its tab
+  useEffect(() => {
+    const ask = () => trainingState().then((s) => setLearning(s.running)).catch(() => setLearning(false))
+    ask()
+    const id = setInterval(ask, 10000)
+    return () => clearInterval(id)
+  }, [tab])
+  const go = (t) => { location.hash = t; setTab(t); scrollTo(0, 0) }
+  const review = (game) => { setReviewing(game); go('review') }
+  const playZero = () => { write('setup', { ...read('setup', { human: 'white', clockId: 'none', coach: 'full' }), bot: 'zero', opening: null }); go('play') }
 
   return (
     <div className="app">
       <header className="top">
-        <a className="mark" href="#play" onClick={() => go('play')}>
+        <a className="mark" href="#play" onClick={(e) => { e.preventDefault(); go('play') }}>
           <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M12 33h17l-1.5-4c-2-1-3-3-2.5-6l3-4c.5-3-1-6-4-7l-1-3-2 2c-4 1-7 4-7.5 8l3 .5L13 24c0 3 1 5 2.5 5z" fill="currentColor" /></svg>
           <span>Chess <em>Engine</em></span>
         </a>
-        <nav aria-label="Main">{TABS.map(([k, l]) => <a key={k} href={`#${k}`} aria-current={tab === k ? 'page' : undefined} onClick={(e) => { e.preventDefault(); go(k) }}>{l}</a>)}</nav>
-        <button className="icon-btn" onClick={() => { setSound(!snd); setSnd(!snd) }} aria-label={snd ? 'Turn sound off' : 'Turn sound on'}><Icon name={snd ? 'sound' : 'mute'} /></button>
+        <nav aria-label="Main">{TABS.map(([k, l]) => <a key={k} href={`#${k}`} aria-current={tab === k ? 'page' : undefined} onClick={(e) => { e.preventDefault(); go(k) }}>{l}{k === 'zero' && learning && <i className="on-air" role="img" aria-label="training now" />}</a>)}</nav>
+        <Settings />
       </header>
       <main key={tab} className="view">
-        {tab === 'play' && <Play onReview={(m) => { setReviewMoves([...m]); go('review') }} />}
-        {tab === 'review' && <Review moves={reviewMoves} />}
+        {tab === 'play' && <Play onReview={review} />}
+        {tab === 'train' && <Train onPlay={() => go('play')} />}
+        {tab === 'review' && <Review given={reviewing} />}
         {tab === 'analyse' && <Analyse />}
+        {tab === 'games' && <Games onReview={review} onPlay={() => go('play')} />}
+        {tab === 'zero' && <Zero onPlay={playZero} />}
         {tab === 'engine' && <Engine />}
       </main>
-      <footer className="foot">A chess engine written from scratch in Python · FastAPI · React · Board by react-chessboard</footer>
     </div>
   )
 }

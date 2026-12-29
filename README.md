@@ -2,7 +2,7 @@
 
 ![Playing the engine in the browser](web/demo.gif)
 
-*The web version: you move, the Python engine answers and shows how much it searched.*
+*Learning the Alien Gambit with the coach, Morphy's queen sacrifice from the Opera Game, then Zero training by playing itself.*
 
 **Run it in one command:** `docker build -t chess-web . && docker run -p 8000:8000 chess-web`, then open http://localhost:8000.
 
@@ -27,29 +27,55 @@ walks through every concept and algorithm used here in detail.
 
 ## Play it in the browser (web version)
 
-The same engine, behind a web app with four pages: a **FastAPI** backend and a **React** board.
-All chess knowledge (legal moves, check, mate, draws, the search) stays in the Python engine;
-the browser only draws and sends moves.
+A **FastAPI** backend and a **React** front end. All chess knowledge (rules, search, coach,
+openings, bots) stays in Python; the browser draws, keeps your games and sends moves.
 
 | Page | What it does |
 |---|---|
-| **Play** | Play the engine as White, Black or random, at four strengths, with or without a clock (bullet, blitz, rapid, with increment). Take back, resign, flip, download the PGN, sounds. |
-| **Review** | Paste any PGN (or press *Review this game* after playing). The engine analyses every position and labels each move best / excellent / good / inaccuracy / mistake / blunder from the change in winning chances, gives an accuracy score per side, an evaluation graph you can click, the best move as an arrow, and the line it expected. |
-| **Analyse** | A free board for both sides or any FEN: live evaluation bar, the engine's best line drawn as arrows, *play best move*, step back and forward. |
-| **Engine** | How the engine works, the six standard perft positions it reproduces, and a live speed benchmark on the server. |
+| **Play** | Five bots with different characters, plus Zero. A coach that reviews every move as you play, asks what you see, gives hints in steps and stops you before a blunder. Clocks, premoves, take back, look back through the game. |
+| **Learn an opening** | Pick one of 60+ named openings (the Alien Gambit, the Fried Liver, the Najdorf...). The bot plays the matching side, and the coach asks for the next move of the line. |
+| **Train** | Your own blunders and missed sacrifices come back as puzzles, plus three sacrifices from Morphy's Opera Game. |
+| **Review** | Any finished game or pasted PGN: a label and a reason for each move, accuracy, an evaluation graph, jumps to mistakes and sacrifices. |
+| **Analyse** | A free board for both sides or any FEN, with the best line and why it is best. |
+| **Games** | Your history, results, accuracy and openings, kept in this browser. |
+| **Zero** | An AlphaZero-style player that learned only by playing itself. Press one button to train it and watch its games live, compare an early version with the latest, or play it. See [zero/README.md](zero/README.md). |
+
+### The coach
+
+Its taste is attacking, in the spirit of the great sacrificers; its judgement is not. A
+sacrifice gets one of three verdicts: **sound** (it works), **brave** (the engine puts it
+behind, but there is real pressure on the king) or simply a lost piece.
+
+- No language model. Each sentence comes from something measured: a capture sequence
+  (static exchange evaluation), a fork, pieces aimed at the king's zone, the search's own line.
+- A move is compared with the best one **at the same search depth**, because scores from
+  different depths drift and would invent mistakes.
+- Sacrifices pay back late, so they get a second, longer search before being called unsound.
+- It thinks while you think, and a request that matters interrupts it at once.
+
+### Why the bots do not repeat themselves
+
+An alpha-beta search is deterministic, so it used to answer 1.e4 the same way every game.
+Now a book of named lines, looked up by position hash, is sampled by each bot's taste and
+avoids the openings of your last few games. After the book, moves of nearly equal value are
+chosen at random. Weaker bots pick worse moves with a probability that falls as the move
+gets worse, which is closer to a human beginner than a strong engine with less time.
 
 - **API (stateless):** `POST /api/position`, `POST /api/bestmove`, `POST /api/analyse`
   (score, mate flag, best move and principal variation in SAN) and `POST /api/san-to-uci`
   (reads PGN with the engine's own SAN parser) take the list of moves played; the server replays
   them with the engine's own rules and rejects anything illegal.
+  `POST /api/coach/look` (question, hints, threat, attack meter), `POST /api/coach/review` (judge one
+  move), `POST /api/zero/move`, `GET /api/bots`, `GET /api/openings`, `GET /api/zero`,
+  `GET /api/zero/training` and `POST .../start`, `.../stop` (from the same computer only).
   Also `GET /api/health` and `GET /api/metrics` (Prometheus: searches, search time, busy turn-aways).
 - **Move labels** use the same idea as Lichess: centipawns are turned into a winning chance
   (`50 + 50 * (2 / (1 + exp(-0.00368208 * cp)) - 1)`), and a move is judged by how much of that
   chance it gives away; accuracy per move follows Lichess's published formula.
 - **Safe by design:** at most one search at a time (the engine is single-threaded), a hard
   5-second cap per search, a cap on game length, and input validation with clear error messages.
-- **Tests:** 15 API tests (replay, illegal moves, mate, stalemate, score sign, a mate-in-one
-  the engine must find, metrics) and 9 front-end tests. Writing them found a real engine bug:
+- **Tests:** API, coach, opening book, bots, Zero (including a check of the hand-written gradients
+  against finite differences) and front-end tests. Writing them found a real engine bug:
   a search that ran out of time left the caller's board half-played. It now searches a copy,
   with a regression test.
 - **Run it:**
@@ -73,13 +99,14 @@ the engine, the API and the game flow are my own code.
   material.
 - **Search**: iterative deepening with aspiration windows, negamax with
   alpha-beta pruning and Principal Variation Search, quiescence search
-  (captures only, depth capped), null-move pruning, late move reductions,
+  (captures and promotions, depth capped), check extensions, repetition
+  detection against the real game, null-move pruning, late move reductions,
   a Zobrist-hashed transposition table, killer moves, and history
   heuristic move ordering — the same family of techniques classical
   (pre-NNUE) Stockfish search is built from.
 - **Evaluation**: material, piece-square tables (with a king table that
   shifts from "stay safe" to "get active" in the endgame), pawn structure
-  (doubled/isolated pawns), king safety, and mobility.
+  (doubled, isolated and passed pawns), king safety, and mobility.
 - **Notation**: full SAN (`Nf3`, `exd5`, `O-O`, `e8=Q#`) generation and
   parsing, built on the engine's own move generator — plus long algebraic
   (`e2e4`) as a fallback input format. PGN export.
@@ -104,12 +131,14 @@ transposition table). `tests/test_search.py` checks the search finds a back-rank
 takes a free queen, avoids stalemating a won position and respects its time limit.
 
 ```
-python -m pytest -q          # 80 tests, about 17 seconds
+python -m pytest -q          # 115 tests, about 35 seconds
 ```
 
-Measured on a laptop-class CPU: about 50,000 perft nodes per second, and from the start position
-the search reaches depth 7 in 4 seconds (pure Python, so it is far slower than C++ engines; it is a
-learning engine, not a competitor to Stockfish).
+Measured on one cloud CPU core: about 15,000 to 20,000 search nodes a second, roughly twice
+the first version, after three changes: undo restores the saved hash instead of recomputing it,
+only moves that could expose the king are tested for legality, and quiescence search generates
+captures only. It is pure Python, so it stays far slower than C++ engines; it is a learning
+engine, not a competitor to Stockfish.
 
 ## Project structure
 
@@ -123,7 +152,13 @@ engine/
                  null-move pruning + LMR + aspiration windows
   notation.py    SAN <-> Move, built on our own move generator
   protocol.py    The UCI-lite text protocol used by the UI to talk to the engine
+  tactics.py     Exchanges, hanging pieces, forks, attackers around a king
+  openings.py    Opening book, names, and how a bot picks a line
+  bots.py        The opponents: strength, taste, human-like mistakes
+  coach.py       Move labels, sacrifice verdicts, hints, all in words
   rules.py       Game-end detection: checkmate/stalemate/draws
+zero/            The self-taught player: network, tree search, training
+web/             FastAPI server and the React front end
 engine_main.py   Runs the engine as a UCI-lite subprocess (what the UI launches)
 play_console.py Play in a plain terminal, no pygame needed
 ui/
@@ -207,10 +242,13 @@ same five commands could drive it too.
 ## Known limitations
 
 - Pure Python search is slow compared to what a lower-level language could
-  do with the same algorithms — a few thousand nodes per second, reaching
-  depth 5-6 in a few seconds. See LEARNING.md for exactly why (array-based
+  do with the same algorithms — 15,000 to 20,000 nodes per second, reaching
+  depth 5-7 in a few seconds. See LEARNING.md for exactly why (array-based
   board, per-move object allocation) if you want to push past it.
-- No opening book or endgame tablebases.
+- No endgame tablebases. The opening book is small and hand-entered.
+- The coach sees about 5 to 7 half-moves ahead, so it is reliable on tactics and weak on
+  long-term plans; it says so when it cannot calculate a sacrifice to the end.
+- The bots' strengths are not calibrated to any rating.
 - Evaluation is hand-tuned heuristics, not tuned against real game data or
   a neural network (NNUE) like modern engines use.
 

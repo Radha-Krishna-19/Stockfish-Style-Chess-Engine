@@ -9,7 +9,7 @@ Public entry point: Search.find_best_move(board, time_limit_s, on_info=...)
 """
 import time
 from engine.board import WHITE
-from engine.movegen import generate_legal_moves, is_capture, in_check
+from engine.movegen import generate_legal_moves, generate_forcing_moves, is_capture, in_check
 from engine.evaluate import evaluate, CHECKMATE_SCORE
 
 MATE_THRESHOLD = CHECKMATE_SCORE - 1000
@@ -55,17 +55,30 @@ class Search:
         self.start_time = 0.0
         self.time_limit = 4.0
         self.stop_requested = False
+        self.scores_by_depth = {}  # depth -> score of the last find_best_move
+        self.seen = frozenset()    # hashes of positions already reached in the real game
+        self.path = []             # hashes on the line being searched
+        self.ply_limit = 64
 
     # ------------------------------------------------------------- utilities
+    def _begin(self, board, time_limit_s, depth):
+        self.start_time = time.time()
+        self.time_limit = time_limit_s
+        self.stop_requested = False
+        self.path = [board.hash]
+        self.ply_limit = max(8, 2 * depth + 4)
+
     def _time_check(self):
         self.nodes += 1
-        if self.nodes % 2048 == 0:
+        if self.nodes % 512 == 0:
             if self.stop_requested or (time.time() - self.start_time) > self.time_limit:
                 raise TimeUp()
 
     def _score_move(self, board, move, depth, tt_move):
         if tt_move is not None and move == tt_move:
             return 1_000_000
+        if move.promotion:
+            return 110_000 if move.promotion in 'Qq' else -1
         if is_capture(board, move):
             victim = board.piece_at(move.to_sq)
             if victim == '.':  # en passant
@@ -85,6 +98,12 @@ class Search:
         moves.sort(key=lambda m: self._score_move(board, m, depth, tt_move), reverse=True)
         return moves
 
+    @staticmethod
+    def _pawn_near_promotion(board, move):
+        """After the move: did it put a pawn on its sixth or seventh rank?"""
+        p, r = board.grid[move.to_sq[0]][move.to_sq[1]], move.to_sq[0]
+        return (p == 'P' and r <= 2) or (p == 'p' and r >= 5)
+
     # --------------------------------------------------------------- search
     def quiescence(self, board, alpha, beta, qdepth=0):
         self._time_check()
@@ -99,8 +118,7 @@ class Search:
         if stand_pat > alpha:
             alpha = stand_pat
 
-        moves = generate_legal_moves(board)
-        captures = [m for m in moves if is_capture(board, m)]
+        captures = generate_forcing_moves(board)
         captures.sort(key=lambda m: self._score_move(board, m, -1, None), reverse=True)
 
         for move in captures:
@@ -115,6 +133,16 @@ class Search:
 
     def negamax(self, board, depth, alpha, beta, ply=0, allow_null=True):
         self._time_check()
+        # Repeating a position (from the game or from this line) is worth a draw. Without
+        # this a winning side happily gives the same checks for ever, and a losing side
+        # does not see that perpetual check would save it.
+        if ply > 0 and (board.hash in self.seen or board.hash in self.path or board.halfmove_clock >= 100):
+            return 0, None
+        side_in_check = in_check(board)
+        # A check must be answered, so it does not use up depth. Otherwise a few checks are
+        # enough to push a disaster (a pawn queening) just out of sight.
+        if side_in_check and ply < self.ply_limit:
+            depth += 1
         alpha_orig = alpha
 
         tt_entry = self.tt.get(board.hash)
@@ -134,8 +162,6 @@ class Search:
 
         if depth <= 0:
             return self.quiescence(board, alpha, beta), None
-
-        side_in_check = in_check(board)
 
         # Null-move pruning: "what if I just passed my turn here?" If the
         # opponent still can't do anything about it (a shallow search of
@@ -166,6 +192,7 @@ class Search:
         best_move = moves[0]
         best_score = float('-inf')
         first = True
+        self.path.append(board.hash)
         for idx, move in enumerate(moves):
             is_quiet = not is_capture(board, move) and move.promotion is None
             board.make_move(move)
@@ -184,7 +211,7 @@ class Search:
                 # cause the search to miss.
                 reduction = 0
                 if (depth >= LMR_MIN_DEPTH and idx >= LMR_MIN_MOVE_INDEX
-                        and is_quiet and not side_in_check and not in_check(board)):
+                        and is_quiet and not self._pawn_near_promotion(board, move) and not side_in_check and not in_check(board)):
                     reduction = 2 if idx >= 10 else 1
                 search_depth = max(depth - 1 - reduction, 0)
 
@@ -214,6 +241,7 @@ class Search:
                     self.history[key] = self.history.get(key, 0) + depth * depth
                 break
 
+        self.path.pop()
         flag = TT_EXACT
         if best_score <= alpha_orig:
             flag = TT_UPPER
@@ -222,15 +250,16 @@ class Search:
         self.tt[board.hash] = {'depth': depth, 'score': best_score, 'flag': flag, 'move': best_move}
         return best_score, best_move
 
-    def find_best_move(self, board, time_limit_s=4.0, max_depth=64, on_info=None):
+    def find_best_move(self, board, time_limit_s=4.0, max_depth=64, on_info=None, seen=None):
         """Iterative deepening with aspiration windows. Returns (best_move,
         info_dict) or (None, info) if there are no legal moves. Calls
         on_info(depth, score, best_move, nodes, elapsed) after each
-        completed depth, if provided."""
-        self.start_time = time.time()
-        self.time_limit = time_limit_s
+        completed depth, if provided. `seen` holds the hashes of positions already
+        reached in the game, so that repeating one is scored as the draw it leads to."""
+        if seen is not None:
+            self.seen = frozenset(seen)
+        self._begin(board, time_limit_s, 1)
         self.nodes = 0
-        self.stop_requested = False
         # Search a copy. When the clock runs out, TimeUp is raised in the middle of
         # the tree with moves still made on the board; searching the caller's own
         # board would leave it corrupted.
@@ -245,6 +274,7 @@ class Search:
         best_move = legal[0]
         best_score = 0
         depth = 1
+        self.scores_by_depth = {}
         aspiration_window = 25
         try:
             while depth <= max_depth:
@@ -262,7 +292,9 @@ class Search:
                     alpha = best_score - aspiration_window
                     beta = best_score + aspiration_window
 
+                self.ply_limit = max(8, 2 * depth + 4)
                 while True:
+                    self.path = []
                     score, move = self.negamax(board, depth, alpha, beta)
                     if score <= alpha and alpha != float('-inf'):
                         alpha = float('-inf')
@@ -274,6 +306,7 @@ class Search:
 
                 if move is not None:
                     best_move, best_score = move, score
+                    self.scores_by_depth[depth] = score
                 elapsed = time.time() - self.start_time
                 if on_info:
                     on_info(depth, score, best_move, self.nodes, elapsed)
@@ -291,3 +324,44 @@ class Search:
             'nodes': self.nodes,
             'elapsed': time.time() - self.start_time,
         }
+
+    def score_move(self, board, move, depth, time_limit_s=1.0):
+        """Score one chosen move, for the side playing it, as deeply as a full search of
+        `depth` would. Comparing it with the best move's score *at the same depth* is what
+        makes "how much did that move lose?" fair: scores from different depths drift.
+
+        Returns (score, depth_reached). If time runs out it returns the deepest finished
+        pass, and scores_by_depth[depth_reached] is the best move's score to compare with."""
+        self._begin(board, time_limit_s, depth)
+        after = board.copy()
+        after.make_move(move)
+        score, reached = None, 0
+        try:
+            for d in range(1, max(1, depth) + 1):
+                child, _ = self.negamax(after, d - 1, float('-inf'), float('inf'), ply=1)
+                score, reached = -child, d
+        except TimeUp:
+            pass
+        if score is None:
+            static = evaluate(after)
+            score, reached = (static if board.side_to_move == WHITE else -static), 1
+        return score, reached
+
+    def candidates(self, board, best_score, margin, depth, time_limit_s=1.0):
+        """Every legal move that scores within `margin` centipawns of the best one.
+        The window's lower edge is the margin, so hopeless moves are refuted cheaply."""
+        self._begin(board, time_limit_s, depth)
+        floor = best_score - margin
+        work = board.copy()
+        found = []
+        try:
+            for move in self._ordered_moves(work, depth, None):
+                work.make_move(move)
+                child, _ = self.negamax(work, max(0, depth - 1), float('-inf'), -floor + 1, ply=1)
+                work.unmake_move()
+                if -child >= floor:
+                    found.append((move, min(-child, best_score)))
+        except TimeUp:
+            pass
+        found.sort(key=lambda x: -x[1])
+        return found

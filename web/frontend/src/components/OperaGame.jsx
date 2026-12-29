@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Chessboard } from 'react-chessboard'
 import { OPERA } from '../lib/opera'
+import { useStored } from '../lib/store'
+import { BOARDS, pieceSet } from '../lib/theme'
 
 const reduce = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -13,6 +15,8 @@ export default function OperaGame() {
     const id = setTimeout(() => setPly((p) => (p >= last ? 0 : p + 1)), ply === last ? 4200 : ply === 0 ? 1400 : 950)
     return () => clearTimeout(id)
   }, [ply])
+  const [look] = useStored('look', { board: 'walnut', pieces: 'classic' })
+  const wood = BOARDS[look.board] || BOARDS.walnut
   const uci = ply ? OPERA.uci[ply - 1] : null
   const mate = ply === OPERA.fens.length - 1
   const squareStyles = uci ? { [uci.slice(0, 2)]: { background: 'rgba(235,199,126,.38)' }, [uci.slice(2, 4)]: { background: 'rgba(235,199,126,.55)' } } : {}
@@ -23,7 +27,8 @@ export default function OperaGame() {
         <Chessboard options={{
           id: 'opera', position: OPERA.fens[ply], allowDragging: false, showNotation: false, squareStyles,
           animationDurationInMs: 420,
-          darkSquareStyle: { backgroundColor: '#a47b55' }, lightSquareStyle: { backgroundColor: '#efe4cc' },
+          pieces: pieceSet(look.pieces),
+          darkSquareStyle: { backgroundColor: wood.dark }, lightSquareStyle: { backgroundColor: wood.light },
           boardStyle: { borderRadius: 4 },
         }} />
       </div>

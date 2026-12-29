@@ -1,0 +1,150 @@
+"""The coach, the opening book and the bots."""
+import random
+
+import pytest
+
+from engine import bots, coach, openings
+from engine.board import Board
+from engine.movegen import generate_legal_captures, generate_legal_moves, is_capture
+from engine.search import Search
+from engine.tactics import exchange, king_attack
+
+OPERA = "e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5 Nxb5 cxb5 Bxb5+ Nbd7 O-O-O Rd8"
+OPERA_END = OPERA + " Rxd7 Rxd7 Rd1 Qe6 Bxd7+ Nxd7"
+ALIEN = "Caro-Kann: Alien Gambit"
+
+
+def after(sans):
+    b = Board()
+    for s in sans.split():
+        b.make_move(openings._parse_san(b, s))
+    return b
+
+
+def judged(sans, san, seconds=0.8):
+    b = after(sans)
+    return coach.review(b, openings._parse_san(b, san), coach.Analysis(b, seconds), seconds)
+
+
+# ---- verdicts
+def test_morphys_queen_sacrifice_is_sound():
+    r = judged(OPERA_END, "Qb8+")
+    assert r["label"] == "brilliant" and r["sacrifice"] == "sound" and "queen" in r["text"]
+
+
+def test_missing_a_forced_mate_says_so():
+    r = judged(OPERA_END, "Qxe6+")
+    assert r["label"] == "blunder" and "Qb8+" in r["text"]
+
+
+def test_giving_a_bishop_away_is_not_praised():
+    r = judged("e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6", "Bxf7+")
+    assert r["label"] in ("mistake", "blunder") and r["sacrifice"] == "loose" and "attack" in r["text"]
+
+
+def test_hanging_the_king_is_a_blunder_with_the_reason():
+    r = judged("e4 e5 Qh5", "Ke7")
+    assert r["label"] == "blunder" and "Qxe5#" in r["text"]
+
+
+def test_best_move_loses_nothing_and_scores_are_whites():
+    b = after("e4 e5 Nf3 Nc6 Bc4 Nd4 d3 Qh4")
+    an = coach.Analysis(b, 0.5)
+    r = coach.review(b, an.best, an)
+    assert r["loss"] == 0 and r["best_san"] == "Nxh4" and r["score_after"] > 500
+
+
+# ---- before the move
+def test_look_gives_hints_from_vague_to_exact():
+    b = after("e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nf6 Ng5 h6 Nxf7 Kxf7 Nf3 Bg4")
+    out = coach.look(b, coach.Analysis(b, 0.8), Search())
+    assert out["best_san"] == "Ne5+" and "forks" in out["hints"][2]["text"]
+    assert "Ne5" not in out["hints"][0]["text"] and out["hints"][1]["square"] == "f3"
+
+
+def test_look_warns_about_a_threat():
+    b = after("e4 c6 Bc4 d5")
+    out = coach.look(b, coach.Analysis(b, 0.5), Search())
+    assert out["threat"]["san"] == "dxc4"
+
+
+def test_attack_meter_counts_pieces_on_the_king():
+    a = king_attack(after(OPERA_END), "white")
+    assert len(a["attackers"]) == 3
+
+
+# ---- tactics
+def test_exchange_counts_recaptures():
+    b = Board.from_fen("4k3/8/3p4/4p3/8/5N2/8/4K3 w - - 0 1")
+    assert exchange(b.grid, (3, 4), "white") == 0            # knight takes a defended pawn
+    b = Board.from_fen("4k3/8/8/4p3/8/5N2/8/4K3 w - - 0 1")
+    assert exchange(b.grid, (3, 4), "white") == 100
+
+
+def test_capture_generator_matches_the_full_one():
+    rng = random.Random(3)
+    for _ in range(12):
+        b = Board()
+        for _ in range(60):
+            legal = generate_legal_moves(b)
+            if not legal:
+                break
+            assert set(generate_legal_captures(b)) == {m for m in legal if is_capture(b, m)}
+            b.make_move(rng.choice(legal))
+
+
+# ---- openings and bots
+def test_book_names_and_transpositions():
+    b, hashes = Board(), []
+    for s in "e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nf6 Ng5 h6 Nxf7".split():
+        b.make_move(openings._parse_san(b, s))
+        hashes.append(openings.key(b))
+    assert openings.name_of(hashes) == ALIEN and openings.name_of(hashes[:2]) == "Caro-Kann Defence"
+    assert openings.book_moves(after("d4 e6 e4"))            # a French reached by another door
+
+
+def test_bots_vary_their_openings():
+    rng, seen = random.Random(1), set()
+    for _ in range(30):
+        seen.add(bots.choose(after("e4"), bots.BY_ID["professor"], rng=rng)[0].uci())
+    assert len(seen) >= 5
+
+
+def test_recent_openings_are_avoided():
+    rng = random.Random(2)
+    recent = [ln.name for ln in openings.LINES if ln.sans[:2] == ["e4", "e5"]]
+    picks = [openings.pick(after("e4"), recent=recent, rng=rng) for _ in range(60)]
+    assert picks.count("e7e5") < 12
+
+
+@pytest.mark.parametrize("bot", [b.id for b in bots.BOTS])
+def test_learning_the_alien_gambit_every_bot_plays_the_caro_kann(bot):
+    game = "e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nf6 Ng5 h6 Nxf7 Kxf7".split()
+    for i in range(1, len(game), 2):
+        b = after(" ".join(game[:i]))
+        move, _, booked = bots.choose(b, bots.BY_ID[bot], only=ALIEN)
+        assert booked and move == openings._parse_san(b, game[i])
+
+
+def test_bots_play_legal_moves_out_of_book():
+    b = after("a4 h5 a5 h4 Ra3")
+    for bot in bots.BOTS:
+        move, _, booked = bots.choose(b, bot, movetime=0.3)
+        assert not booked and move in generate_legal_moves(b)
+
+
+# ---- sacrifices are only announced when they are real
+def test_an_announced_sacrifice_is_named_by_the_hints():
+    b = after(OPERA_END)
+    out = coach.look(b, coach.Analysis(b, 0.8), Search())
+    assert "sacrifice" in out["question"] or "mate" in out["question"]
+    assert out["sacrifice"]["san"] == "Qb8+" and out["best_san"] == "Qb8+"
+    assert out["hints"][1]["square"] == "b3" and out["hints"][2]["text"].startswith("Qb8+ offers the queen")
+    assert out["hints"][2]["move"] == out["sacrifice"]["uci"]
+
+
+@pytest.mark.parametrize("game", ["e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6", "e4 e5 Nf3 d6 Bc4 h6 O-O Nf6", "d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7"])
+def test_a_quiet_position_announces_no_sacrifice(game):
+    b = after(game)
+    out = coach.look(b, coach.Analysis(b, 1.0), Search())
+    assert out["sacrifice"] is None and "sacrifice" not in out["question"]

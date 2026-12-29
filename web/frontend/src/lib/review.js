@@ -1,55 +1,46 @@
-// Game Review maths. Scores are centipawns from White's point of view.
-// Win chance uses the same logistic curve Lichess publishes for its accuracy metric.
-
-export const MATE = 20000
+// What the labels look like, and the accuracy maths. The labels themselves, and the words
+// that go with them, come from the engine's coach (engine/coach.py).
 
 export function winChance(cp) {
   const c = Math.max(-1000, Math.min(1000, cp))          // beyond ±10 pawns the game is decided either way
   return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * c)) - 1)
 }
 
-// Labels, best first. `loss` is the drop in the mover's win chance (percentage points).
 export const LABELS = [
-  { key: 'best', name: 'Best', color: '#2f7d4f', max: 0 },
-  { key: 'excellent', name: 'Excellent', color: '#5b8f3a', max: 2 },
-  { key: 'good', name: 'Good', color: '#8a9a3c', max: 5 },
-  { key: 'inaccuracy', name: 'Inaccuracy', color: '#c9a227', max: 10 },
-  { key: 'mistake', name: 'Mistake', color: '#d9822b', max: 20 },
-  { key: 'blunder', name: 'Blunder', color: '#b3261e', max: Infinity },
+  { key: 'brilliant', name: 'Sound sacrifice', icon: '!!', color: '#0f7f86', ink: '#fff' },
+  { key: 'brave', name: 'Brave sacrifice', icon: '!?', color: '#c2410c', ink: '#fff' },
+  { key: 'best', name: 'Best', icon: '★', color: '#2f7d4f', ink: '#fff' },
+  { key: 'excellent', name: 'Excellent', icon: '!', color: '#4d7a30', ink: '#fff' },
+  { key: 'good', name: 'Good', icon: '✓', color: '#6b7a2c', ink: '#fff' },
+  { key: 'book', name: 'Book', icon: '≡', color: '#8a6a45', ink: '#fff' },
+  { key: 'inaccuracy', name: 'Inaccuracy', icon: '?!', color: '#e0b93a', ink: '#1a1410' },
+  { key: 'mistake', name: 'Mistake', icon: '?', color: '#e08a35', ink: '#1a1410' },
+  { key: 'blunder', name: 'Blunder', icon: '??', color: '#b3261e', ink: '#fff' },
 ]
+export const LABEL = Object.fromEntries(LABELS.map((l) => [l.key, l]))
+// Good moves are the normal case, so only these are marked on the board and scoresheet.
+export const isNotable = (key) => ['brilliant', 'brave', 'inaccuracy', 'mistake', 'blunder'].includes(key)
+export const isBad = (key) => key === 'mistake' || key === 'blunder'
 
-export function classify(loss, playedBest) {
-  if (playedBest) return LABELS[0]
-  return LABELS.slice(1).find((l) => loss <= l.max) || LABELS[LABELS.length - 1]
-}
-
-// Per-move accuracy from win-chance loss (Lichess formula), averaged per side.
+// Per-move accuracy from win-chance loss (Lichess formula).
 export const moveAccuracy = (loss) => Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669))
 
-/**
- * evals[i] = engine analysis of the position BEFORE move i (evals.length = moves.length + 1).
- * Returns one entry per move plus each side's accuracy.
- */
-export function reviewGame(moves, evals) {
-  const rows = moves.map((uci, i) => {
-    const white = i % 2 === 0
-    const before = winChance(evals[i].score_cp), after = winChance(evals[i + 1].score_cp)
-    const loss = Math.max(0, white ? before - after : after - before)
-    const playedBest = evals[i].best === uci
-    return { i, uci, white, loss, label: classify(loss, playedBest), best: evals[i].best, bestSan: evals[i].best_san, scoreAfter: evals[i + 1].score_cp }
-  })
-  const acc = (w) => {
-    const r = rows.filter((x) => x.white === w)
-    return r.length ? r.reduce((s, x) => s + moveAccuracy(x.loss), 0) / r.length : null
-  }
-  const counts = (w) => Object.fromEntries(LABELS.map((l) => [l.key, rows.filter((x) => x.white === w && x.label.key === l.key).length]))
-  return { rows, accuracy: { white: acc(true), black: acc(false) }, counts: { white: counts(true), black: counts(false) } }
+// rows: the coach's reviews (any order, gaps allowed). null until there is something to average.
+export function accuracyOf(rows, white) {
+  const r = rows.filter((x) => x && x.white === white)
+  return r.length ? r.reduce((s, x) => s + moveAccuracy(x.loss), 0) / r.length : null
+}
+
+export function countLabels(rows, white) {
+  const out = Object.fromEntries(LABELS.map((l) => [l.key, 0]))
+  for (const r of rows) if (r && r.white === white) out[r.label] += 1
+  return out
 }
 
 // PGN text for a finished game.
-export function toPgn(sans, { white = 'You', black = 'Engine', result = '*', date = new Date() } = {}) {
+export function toPgn(sans, { white = 'You', black = 'Engine', result = '*', opening = null, date = new Date() } = {}) {
   const d = `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, '0')}.${String(date.getDate()).padStart(2, '0')}`
-  const head = [['Event', 'Casual game'], ['Site', 'Chess Engine'], ['Date', d], ['White', white], ['Black', black], ['Result', result]]
+  const head = [['Event', 'Casual game'], ['Site', 'Chess Engine'], ['Date', d], ['White', white], ['Black', black], ['Result', result], ...(opening ? [['Opening', opening]] : [])]
     .map(([k, v]) => `[${k} "${v}"]`).join('\n')
   const body = sans.map((s, i) => (i % 2 === 0 ? `${i / 2 + 1}. ${s}` : s)).join(' ')
   return `${head}\n\n${body} ${result}\n`

@@ -30,6 +30,25 @@ export function whiteShare(cp) {
   return 1 / (1 + Math.exp(-cp / 400))
 }
 
+// Pieces each side has lost, and who is ahead, from the board part of a FEN.
+const START = { p: 8, n: 2, b: 2, r: 2, q: 1 }
+const WORTH = { p: 1, n: 3, b: 3, r: 5, q: 9 }
+export function captured(fen) {
+  const board = fen.split(' ')[0]
+  const has = (ch) => board.split(ch).length - 1
+  const lost = { white: [], black: [] }
+  let lead = 0
+  for (const k of ['q', 'r', 'b', 'n', 'p']) {
+    const w = has(k.toUpperCase()), b = has(k)
+    lead += (w - b) * WORTH[k]
+    for (let i = w; i < START[k]; i++) lost.white.push(k)
+    for (let i = b; i < START[k]; i++) lost.black.push(k)
+  }
+  return { lost, lead }
+}
+
+export const sideToMove = (fen) => (fen.split(' ')[1] === 'b' ? 'black' : 'white')
+
 export function formatScore(cp) {
   if (cp === null || cp === undefined) return '0.0'
   if (Math.abs(cp) >= 20000) return cp > 0 ? 'Mate' : '-Mate'

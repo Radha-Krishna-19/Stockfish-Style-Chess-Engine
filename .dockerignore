@@ -4,3 +4,4 @@ web/frontend/dist
 .git
 private
 legacy_v1
+zero/state

@@ -1,0 +1,44 @@
+import { useEffect, useRef } from 'react'
+import { LABEL, isNotable } from '../lib/review'
+
+/** The scoresheet. Click any move to see that position; `ply` counts moves already made. */
+export default function Moves({ sans, reviews = [], ply, onPick, empty = 'Moves appear here.', compact = false }) {
+  const box = useRef(null)
+  useEffect(() => {
+    const el = box.current?.querySelector('.cur')
+    if (el) { const b = box.current; const top = el.offsetTop - b.offsetTop; if (top < b.scrollTop || top + el.offsetHeight > b.scrollTop + b.clientHeight) b.scrollTop = top - b.clientHeight / 2 }
+  }, [ply, sans.length])
+  return (
+    <ol className={`moves ${compact ? 'compact' : ''}`} aria-label="Moves" ref={box}>
+      {!sans.length && <li className="muted empty">{empty}</li>}
+      {sans.map((_, i) => i % 2 === 0 && (
+        <li key={i}><span className="n">{i / 2 + 1}</span>
+          {[i, i + 1].map((j) => {
+            if (j >= sans.length) return <span key={j} />
+            const l = isNotable(reviews[j]?.label) ? LABEL[reviews[j].label] : null
+            return (
+              <button key={j} className={ply === j + 1 ? 'cur' : ''} aria-current={ply === j + 1 || undefined} onClick={() => onPick(j + 1)}>
+                {(l || !compact) && <span className="mini" style={l ? { background: l.color, color: l.ink } : undefined} title={l?.name}>{l?.icon}</span>}{sans[j]}
+              </button>
+            )
+          })}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+/** `brief`: a good move gets one quiet paragraph, so the next question can lead. */
+export function Verdict({ row, brief = false, children }) {
+  const l = LABEL[row.label]
+  if (brief && !isNotable(row.label)) {
+    return <p className="verdict-brief"><span className="tag" style={{ background: l.color, color: l.ink }}>{l.icon}</span><span><b>{l.name}.</b> {row.text}</span></p>
+  }
+  return (
+    <div className="verdict">
+      <p className="verdict-head"><span className="tag" style={{ background: l.color, color: l.ink }}>{l.icon}</span><b>{row.san}</b><span className="muted">{l.name}</span></p>
+      <p>{row.text}</p>
+      {children}
+    </div>
+  )
+}

@@ -12,8 +12,11 @@ RUN useradd --create-home app
 COPY requirements-web.txt .
 RUN pip install --no-cache-dir -r requirements-web.txt
 COPY engine ./engine
+COPY zero ./zero
 COPY web/__init__.py web/server.py ./web/
 COPY --from=ui /ui/dist ./web/frontend/dist
+# visitors of a hosted copy must not be able to start hours of training
+ENV ZERO_TRAINING=0
 USER app
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=3s CMD python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/health')"
