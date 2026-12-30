@@ -118,7 +118,7 @@ export function EvalBar({ cp, orientation = 'white', label }) {
   return (
     <div className={`evalbar ${orientation === 'black' ? 'flip' : ''}`} style={{ '--share': `${(share * 100).toFixed(1)}%` }} role="img" aria-label={`Evaluation ${label}`}>
       <div className="evalbar-white" />
-      <span className={share >= 0.5 ? 'w' : 'b'}>{label}</span>
+      <span className={share >= 0.5 ? 'w' : 'b'}>{String(label).replace(/^[+-]/, '').replace('Mate', 'M')}</span>
     </div>
   )
 }

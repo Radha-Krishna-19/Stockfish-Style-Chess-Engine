@@ -22,6 +22,8 @@ export const analyse = ({ fen, moves = [], movetime_ms = 400 }, signal) => post(
 export const sanToUci = (san, fen) => post('/api/san-to-uci', { san, fen })
 export const coachLook = ({ fen, moves, opening, movetime_ms }, signal) => post('/api/coach/look', { fen, moves, opening, movetime_ms }, signal)
 export const coachReview = ({ fen, moves, opening, movetime_ms }, signal) => post('/api/coach/review', { fen, moves, opening, movetime_ms }, signal)
+export const coachWords = (body, signal) => post('/api/coach/words', body, signal)
+export const maiaMove = (body, signal) => post('/api/maia/move', body, signal)
 export const zeroMove = (body, signal) => post('/api/zero/move', body, signal)
 export const zeroInfo = () => get('/api/zero')
 export const trainingState = () => get('/api/zero/training')

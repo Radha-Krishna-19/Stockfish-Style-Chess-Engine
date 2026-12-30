@@ -66,3 +66,18 @@ export function resultText(result, winner) {
     default: return ''
   }
 }
+
+// The board after one legal move, for drawing it the instant you let go of the piece. The
+// server's answer, which is the one that counts, replaces it a moment later.
+export function applyUci(fen, uci) {
+  const [rows, turn, ...rest] = fen.split(' ')
+  const grid = rows.split('/').map((r) => [...r].flatMap((c) => (/\d/.test(c) ? Array(Number(c)).fill('') : [c])))
+  const at = (sq) => [8 - Number(sq[1]), sq.charCodeAt(0) - 97]
+  const [r1, c1] = at(uci), [r2, c2] = at(uci.slice(2)), piece = grid[r1][c1]
+  if (/p/i.test(piece) && c1 !== c2 && !grid[r2][c2]) grid[r1][c2] = ''                       // en passant
+  if (/k/i.test(piece) && Math.abs(c1 - c2) === 2) { const [from, to] = c2 > c1 ? [7, 5] : [0, 3]; grid[r1][to] = grid[r1][from]; grid[r1][from] = '' }
+  grid[r1][c1] = ''
+  grid[r2][c2] = uci[4] ? (turn === 'w' ? uci[4].toUpperCase() : uci[4]) : piece
+  const back = grid.map((r) => r.map((c) => c || '1').join('').replace(/1+/g, (m) => m.length)).join('/')
+  return [back, turn === 'w' ? 'b' : 'w', ...rest].join(' ')
+}

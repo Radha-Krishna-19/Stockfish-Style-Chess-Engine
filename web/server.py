@@ -7,7 +7,10 @@ in the Python engine; the browser only draws the board.
 Run:  uvicorn web.server:app --port 8000
 """
 import json
+import math
+import mimetypes
 import os
+import random
 import signal
 import subprocess
 import sys
@@ -34,6 +37,11 @@ from engine.search import Search, MATE_THRESHOLD  # noqa: E402
 from engine import bots, coach, openings  # noqa: E402
 from engine.evaluate import CHECKMATE_SCORE  # noqa: E402
 from engine.rules import CHECKMATE  # noqa: E402
+from maia import player as maia  # noqa: E402
+
+# Windows can have these registered as plain text, and then a browser refuses the worker.
+mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("application/wasm", ".wasm")
 
 START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 MAX_MOVES = 600           # longest game we will replay
@@ -112,9 +120,10 @@ def _analysis(board, movetime, counts, background=False):
     return an
 
 
-def _replay(pos: Position, trail=None):
+def _replay(pos: Position, trail=None, boards=None):
     """Returns (board, sans, hash_counts). Raises 400 on a bad FEN or illegal move.
-    `trail`, if given, collects (fen, opening-book key) of every position on the way."""
+    `trail`, if given, collects (fen, opening-book key) of every position on the way, and
+    `boards` a copy of each board."""
     try:
         board = Board.from_fen(pos.fen)
     except Exception:
@@ -127,6 +136,8 @@ def _replay(pos: Position, trail=None):
     counts = {board.hash: 1}
     if trail is not None:
         trail.append((board.to_fen(), openings.key(board)))
+    if boards is not None:
+        boards.append(board.copy())
     for uci in pos.moves:
         legal = generate_legal_moves(board)
         match = next((m for m in legal if m.uci() == uci.lower()), None)
@@ -138,6 +149,8 @@ def _replay(pos: Position, trail=None):
         counts[board.hash] = counts.get(board.hash, 0) + 1
         if trail is not None:
             trail.append((board.to_fen(), openings.key(board)))
+        if boards is not None:
+            boards.append(board.copy())
     return board, sans, counts
 
 
@@ -181,6 +194,7 @@ class BotRequest(SearchRequest):
     opening: str | None = Field(default=None, max_length=120)          # opening being learned
     variations: bool = True                                             # may the opponent leave the main line?
     met: dict[str, int] = Field(default_factory=dict, max_length=40)    # replies already faced here: {uci: times}
+    review: bool = True                                                  # False: only the move, which is quicker
 
 
 @app.get("/api/bots")
@@ -217,6 +231,8 @@ def _bot_move(req, board, counts, trail):
             move, an, booked = bots.choose(board, bots.SPARRING if req.opening else bot, req.recent, counts, seconds)
         if move is None:
             raise HTTPException(409, "No legal moves.")
+        if not req.review:
+            return move, an, {"options": options, "score_after": None}
         if an is None:
             an = coach.Analysis(board, 0.15, 4, seen=counts)
         name = None
@@ -242,7 +258,7 @@ def bestmove(req: BotRequest):
     started, row = time.time(), None
     if req.bot:
         move, an, row = _bot_move(req, board, counts, trail)
-        white_cp, info = row["score_after"], {"depth": an.depth, "nodes": an.nodes}
+        white_cp, info = row["score_after"], {"depth": an.depth, "nodes": an.nodes} if an else {}
     else:
         movetime, depth = LEVELS[level]
         if req.movetime_ms:
@@ -300,6 +316,27 @@ def coach_look(req: CoachRequest):
     return out
 
 
+def _theory(board, move, keys, opening):
+    """(name if the move is known theory, moves the lesson wanted if it left the opening)."""
+    after = board.copy()
+    after.make_move(move)
+    name, off = None, None
+    if move.uci() in openings.book_moves(board):
+        name = openings.name_of(keys + [openings.key(after)])
+    if opening:
+        plan = coach.lesson(board, opening, keys)
+        if plan is None:
+            raise HTTPException(400, "Unknown opening.")
+        if plan["stage"] == "line" and move.uci() not in {n["uci"] for n in plan["next"]}:
+            if move.uci() in openings.transposing(board, opening):
+                name = openings.OTHER_ORDER + opening.split(": ")[-1]
+            else:
+                off = plan["next"]
+        elif name is None and (plan["stage"] == "line" or dict(openings.sensible(board)).get(move.uci(), 99) <= 20):
+            name = coach.GOOD_THEORY
+    return name, off
+
+
 @app.post("/api/coach/review")
 def coach_review(req: CoachRequest):
     """Judge the last move of `moves`: label, why, what was better, and whether it left
@@ -313,28 +350,117 @@ def coach_review(req: CoachRequest):
         BAD.inc()
         raise HTTPException(400, f"Illegal move: {req.moves[-1][:8]}")
     seconds = req.movetime_ms / 1000.0
-    keys = [k for _, k in trail]
-    after = board.copy()
-    after.make_move(move)
-    name, off = None, None
-    if move.uci() in openings.book_moves(board):
-        name = openings.name_of(keys + [openings.key(after)])
-    if req.opening:
-        plan = coach.lesson(board, req.opening, keys)
-        if plan is None:
-            raise HTTPException(400, "Unknown opening.")
-        if plan["stage"] == "line" and move.uci() not in {n["uci"] for n in plan["next"]}:
-            if move.uci() in openings.transposing(board, req.opening):
-                name = openings.OTHER_ORDER + req.opening.split(": ")[-1]
-            else:
-                off = plan["next"]
-        elif name is None and (plan["stage"] == "line" or dict(openings.sensible(board)).get(move.uci(), 99) <= 20):
-            name = coach.GOOD_THEORY
+    name, off = _theory(board, move, [k for _, k in trail], req.opening)
     with _engine():
         an = _analysis(board, seconds, counts)
         row = coach.review(board, move, an, seconds, name)
     row["off_line"] = off
     return row
+
+
+# ---- the same coach, fed by Stockfish running in the browser. Nothing is calculated here,
+# so the answer takes milliseconds and needs no turn at the engine.
+class Line(BaseModel):
+    uci: str = Field(max_length=5)
+    score: int = Field(ge=-CHECKMATE_SCORE, le=CHECKMATE_SCORE)      # for the side to move
+    pv: list[str] = Field(default_factory=list, max_length=40)
+
+
+class Thought(BaseModel):
+    lines: list[Line] = Field(max_length=8)
+    depth: int = Field(default=1, ge=0, le=250)
+
+
+class WordsRequest(Position):
+    now: Thought | None = None           # the position on the board
+    before: Thought | None = None        # the position before the last move: asks for a review of it
+    threat: Line | None = None           # the opponent's best move if you passed
+    look: bool = False                   # also describe the position, for the player to move
+    mine: bool = True                    # the last move was the player's
+    opening: str | None = Field(default=None, max_length=120)
+    rating: int | None = Field(default=None, ge=1100, le=1900)       # compare with people of this rating
+
+
+def _given(board, thought, counts):
+    try:
+        return coach.Given(board, [(x.uci, x.score, x.pv) for x in thought.lines], thought.depth, counts)
+    except ValueError:
+        raise HTTPException(400, "That analysis does not fit the position.")
+
+
+def _people(rating, boards, from_start):
+    r = min(maia.RATINGS, key=lambda x: abs(x - rating))
+    return r, maia.predict(r, boards, from_start)
+
+
+@app.post("/api/coach/words")
+def coach_words(req: WordsRequest):
+    trail, boards = [], []
+    board, sans, counts = _replay(req, trail, boards)
+    keys = [k for _, k in trail]
+    from_start = req.fen == START_FEN
+    result = game_result(board, counts)
+    out = {"review": None, "look": None}
+    if req.before and req.moves:
+        was = boards[-2]
+        move = next(m for m in generate_legal_moves(was) if m.uci() == req.moves[-1].lower())
+        seen = dict(counts)
+        seen[board.hash] -= 1
+        an = _given(was, req.before, {h: n for h, n in seen.items() if n})
+        if result is not None:
+            an.scores[move.uci()] = CHECKMATE_SCORE if result == CHECKMATE else 0
+        elif req.now and req.now.lines:
+            an.played(move, -req.now.lines[0].score, req.now.lines[0].uci)
+        name, off = _theory(was, move, keys[:-1], req.opening if req.mine else None)
+        name = None if result == CHECKMATE else name        # a famous mate is a mate first
+        row = coach.review(was, move, an, 0, name, "your" if req.mine else "its")
+        row["off_line"] = off
+        if req.rating:
+            r, p = _people(req.rating, boards[:-1], from_start)
+            row["people"] = {"rating": r, "played": round(p.get(move.uci(), 0), 3), "best": round(p.get(an.best.uci(), 0), 3)}
+        out["review"] = row
+    if req.look and req.now and result is None:
+        an = _given(board, req.now, counts)
+        threat, passed = None, coach.pass_turn(board) if req.threat else None
+        if passed:
+            m = next((m for m in generate_legal_moves(passed) if m.uci() == req.threat.uci), None)
+            threat = coach.threat_words(passed, m, req.threat.score) if m else None
+        look = coach.look(board, an, threat=threat)
+        look["lesson"] = coach.lesson(board, req.opening, keys)
+        if req.rating:
+            r, p = _people(req.rating, boards, from_start)
+            look["people"] = {"rating": r, "best": round(p.get(look["best"], 0), 3)}
+        out["look"] = look
+    return out
+
+
+# --------------------------------------------------------------------- Maia
+class MaiaRequest(Position):
+    rating: int = Field(default=1500, ge=1100, le=1900)
+    loose: float = Field(default=1.0, ge=0.1, le=4)              # above 1: plays more erratically
+    opening: str | None = Field(default=None, max_length=120)
+    variations: bool = True
+    met: dict[str, int] = Field(default_factory=dict, max_length=40)
+
+
+@app.post("/api/maia/move")
+def maia_move(req: MaiaRequest):
+    """The move a person of this rating might play, and how hard the choice was."""
+    if req.rating not in maia.RATINGS:
+        raise HTTPException(400, "Unknown rating.")
+    trail, boards = [], []
+    board, sans, counts = _replay(req, trail, boards)
+    if game_result(board, counts) is not None:
+        raise HTTPException(409, "The game is already over.")
+    move, options = _lesson_reply(req, board, trail) if req.opening else (None, [])
+    uci, p = maia.choose(req.rating, boards, random, req.fen == START_FEN, req.loose)
+    if move is None:
+        move = next(m for m in generate_legal_moves(board) if m.uci() == uci)
+    SEARCHES.labels(f"maia-{req.rating}").inc()
+    # 0 = everybody plays this, 1 = no idea: the page lets the opponent think accordingly
+    doubt = -sum(v * math.log(v) for v in p.values() if v > 0) / math.log(12)
+    return {"move": move.uci(), "move_san": to_san(board, move, generate_legal_moves(board)),
+            "doubt": round(min(1.0, doubt), 3), "options": options}
 
 
 # --------------------------------------------------------------------- Zero

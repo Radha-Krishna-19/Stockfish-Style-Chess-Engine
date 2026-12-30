@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import Icon from './components/Icon'
 import Settings from './components/Settings'
 import { trainingState } from './lib/api'
 import { read, write } from './lib/store'
@@ -10,7 +11,7 @@ import Review from './views/Review'
 import Train from './views/Train'
 import Zero from './views/Zero'
 
-const TABS = [['play', 'Play'], ['train', 'Train'], ['review', 'Review'], ['analyse', 'Analyse'], ['games', 'Games'], ['zero', 'Zero'], ['engine', 'Engine']]
+const TABS = [['play', 'Play', 'board'], ['train', 'Puzzles', 'target'], ['review', 'Review', 'check'], ['analyse', 'Analysis', 'scope'], ['games', 'Games', 'list'], ['zero', 'Zero', 'spark'], ['engine', 'Engine', 'chip']]
 const fromHash = () => { const h = location.hash.slice(1); return TABS.some(([k]) => k === h) ? h : 'play' }
 
 export default function App() {
@@ -26,7 +27,7 @@ export default function App() {
   }, [tab])
   const go = (t) => { location.hash = t; setTab(t); scrollTo(0, 0) }
   const review = (game) => { setReviewing(game); go('review') }
-  const playZero = () => { write('setup', { ...read('setup', { human: 'white', clockId: 'none', coach: 'full' }), bot: 'zero', opening: null }); go('play') }
+  const playZero = () => { write('setup', { ...read('setup', { human: 'white', clockId: 'none', coach: 'quiet' }), pace: 'human', bot: 'zero', opening: null }); go('play') }
 
   return (
     <div className="app">
@@ -35,7 +36,7 @@ export default function App() {
           <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M12 33h17l-1.5-4c-2-1-3-3-2.5-6l3-4c.5-3-1-6-4-7l-1-3-2 2c-4 1-7 4-7.5 8l3 .5L13 24c0 3 1 5 2.5 5z" fill="currentColor" /></svg>
           <span>Chess <em>Engine</em></span>
         </a>
-        <nav aria-label="Main">{TABS.map(([k, l]) => <a key={k} href={`#${k}`} aria-current={tab === k ? 'page' : undefined} onClick={(e) => { e.preventDefault(); go(k) }}>{l}{k === 'zero' && learning && <i className="on-air" role="img" aria-label="training now" />}</a>)}</nav>
+        <nav aria-label="Main">{TABS.map(([k, l, icon]) => <a key={k} href={`#${k}`} aria-current={tab === k ? 'page' : undefined} onClick={(e) => { e.preventDefault(); go(k) }}><Icon name={icon} size={20} /><span>{l}</span>{k === 'zero' && learning && <i className="on-air" role="img" aria-label="training now" />}</a>)}</nav>
         <Settings />
       </header>
       <main key={tab} className="view">

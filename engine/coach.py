@@ -11,6 +11,7 @@ the attack and points out sacrifices. Its judgement is not: a piece given away f
 nothing is called exactly that.
 """
 import math
+from types import SimpleNamespace
 
 from engine import openings
 from engine.board import WHITE, square_to_uci
@@ -68,6 +69,71 @@ class Analysis:
             return self.score, self.score
         score, d = self.search.score_move(self.board, move, self.depth, movetime)
         return score, max(self.scores.get(d, self.score), score)
+
+
+    def deeper(self, movetime):
+        return Analysis(self.board, movetime, 14, self.search, self.search.seen)
+
+    def score_of(self, move, movetime):
+        """Score of one more move at full depth, or None if there was no time for that."""
+        score, d = self.search.score_move(self.board, move, self.depth, movetime)
+        return score if d >= self.depth else None
+
+
+class Given:
+    """The same shape as Analysis, filled in by a stronger engine: Stockfish, running in the
+    player's browser. `lines` are its best moves, [(uci, score for the mover, [uci, ...])].
+    The coach's words are built from it exactly as from our own search."""
+
+    def __init__(self, board, lines, depth, seen=None):
+        self.board, self.depth = board.copy(), depth
+        self.search = SimpleNamespace(tt={}, seen=seen or {})
+        self.pv, self.scores, self.replies = [], {}, {}
+        for uci, score, pv in lines:
+            line = self._line(pv or [uci])
+            if line and line[0][0].uci() == uci:
+                self.scores[uci] = score
+                self.replies[uci] = line
+        if not self.scores:
+            raise ValueError("no legal move in the analysis")
+        first = next(iter(self.scores))
+        self.pv, self.score = self.replies[first], self.scores[first]
+        self.best = self.pv[0][0]
+        for line in self.replies.values():
+            self._remember(line)
+
+    def _line(self, ucis):
+        b, out = self.board.copy(), []
+        for u in ucis[:8]:
+            legal = generate_legal_moves(b)
+            m = next((x for x in legal if x.uci() == u), None)
+            if m is None:
+                break
+            out.append((m, to_san(b, m, legal)))
+            b.make_move(m)
+        return out
+
+    def _remember(self, line):
+        b = self.board.copy()
+        for i, (m, _) in enumerate(line[:-1]):
+            b.make_move(m)
+            self.search.tt.setdefault(b.hash, {"move": line[i + 1][0]})
+
+    def played(self, move, score, reply=None):
+        """What the engine thought after `move` was on the board."""
+        self.scores.setdefault(move.uci(), score)
+        if reply:
+            self._remember(self._line([move.uci(), reply]))
+
+    def judge(self, move, movetime=0):
+        s = self.scores.get(move.uci(), self.score)
+        return s, max(s, self.score)
+
+    def deeper(self, movetime):
+        return self
+
+    def score_of(self, move, movetime):
+        return self.scores.get(move.uci())
 
 
 def line_from(search, board, first, limit):
@@ -232,7 +298,7 @@ def review(board, move, analysis, movetime=0.8, book_name=None, whose="your"):
     verdict, offered = sacrifice_verdict(board, move, played, best, loss)
     if offered and verdict != "sound":
         # A sacrifice pays back late, so think longer before calling one unsound.
-        analysis = Analysis(board, movetime * 2, 14, analysis.search, analysis.search.seen)
+        analysis = analysis.deeper(movetime * 2)
         played, best = analysis.judge(move, movetime * 2)
         loss = 0.0 if move == analysis.best else max(0.0, win_chance(best) - win_chance(played))
         label = label_for(loss)
@@ -317,7 +383,7 @@ def _explain(board, move, san, an, played, best, loss, label, verdict, offered, 
         return f"A sound sacrifice. {san} offers {given}, and it works. {end}"
     if label == "brave":
         return (f"A brave sacrifice. {san} gives {given} for an attack. The engine puts it {_pawns(best - played)} pawns behind "
-                f"{best_san}, and it cannot calculate the attack to the end. Now every move must bring another piece to the king.")
+                f"{best_san}, so a perfect defender would hold. Few people are. Now every move must bring another piece to the king.")
     why = _punishment(board, move, an)
     if verdict == "loose" and label in ("mistake", "blunder"):
         after = board.copy()
@@ -342,21 +408,30 @@ def _explain(board, move, san, an, played, best, loss, label, verdict, offered, 
 # ------------------------------------------------------------------ before the move
 def _threat(board, search, movetime):
     """What the opponent wants to do next, if it is worth stopping."""
+    passed = pass_turn(board)
+    if passed is None:
+        return None
+    move, info = search.find_best_move(passed, movetime, 4)
+    if move is None or info.get("forced"):
+        return None
+    return threat_words(passed, move, info["score"])
+
+
+def pass_turn(board):
+    """The same position with the other side to move, or None if that is not possible."""
     if in_check(board):
         return None
     passed = board.copy()
     passed.make_null_move()
     passed._null_undo_stack.clear()
-    if not generate_legal_moves(passed):
-        return None
-    sign = 1 if passed.side_to_move == WHITE else -1
-    now = sign * evaluate(passed)
-    move, info = search.find_best_move(passed, movetime, 4)
-    if move is None or info.get("forced"):
-        return None
+    return passed if generate_legal_moves(passed) else None
+
+
+def threat_words(passed, move, score):
+    now = (1 if passed.side_to_move == WHITE else -1) * evaluate(passed)
     gain = capture_gain(passed, move) if captured_value(passed, move) else 0
-    mate = info["score"] >= MATE_THRESHOLD
-    if not mate and gain < 90 and info["score"] - now < 170:
+    mate = score >= MATE_THRESHOLD
+    if not mate and gain < 90 and score - now < 170:
         return None
     san = to_san(passed, move, generate_legal_moves(passed))
     if mate:
@@ -382,8 +457,8 @@ def _find_sacrifice(board, analysis, movetime):
         if m != analysis.best:
             if best >= MATE_THRESHOLD:
                 continue
-            played, d = analysis.search.score_move(board, m, analysis.depth, movetime / 2)
-            if d < analysis.depth or played < best - 25:       # must hold up at full depth
+            played = analysis.score_of(m, movetime / 2)
+            if played is None or played < best - 25:       # must hold up at full depth
                 continue
         else:
             played = best
@@ -434,11 +509,13 @@ def _nudge(board, an):
     return "A pawn move is best here." if kind == "pawn" else "Nothing to win yet. Improve one of your pieces."
 
 
-def look(board, analysis, search, movetime=0.5):
-    """The coach's view of a position before you move: question, hints, threat, attack meter."""
+def look(board, analysis, search=None, movetime=0.5, threat=None):
+    """The coach's view of a position before you move: question, hints, threat, attack meter.
+    With `search` it finds the opponent's threat itself; otherwise `threat` is given."""
     side, foe = board.side_to_move, other(board.side_to_move)
     attack, defence = king_attack(board, side), king_attack(board, foe)
-    threat = _threat(board, search, movetime * 0.4)
+    if search:
+        threat = _threat(board, search, movetime * 0.4)
     sac = _find_sacrifice(board, analysis, movetime * 0.8)
     b = analysis.best
     san = analysis.pv[0][1]

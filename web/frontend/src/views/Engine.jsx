@@ -16,7 +16,8 @@ const PARTS = [
   ['Memory', 'A Zobrist-hashed transposition table, so a position reached by a different move order is not searched twice. Killer moves and a history table order the rest.'],
   ['Evaluation', 'Material, piece-square tables that change in the endgame, pawn structure (doubled and isolated pawns), a pawn shield for king safety, and mobility.'],
   ['Opening book', 'Named lines looked up by position, so transpositions are recognised. Bots pick among them by taste and avoid the ones they played recently.'],
-  ['The coach', 'Labels compare your move with the best one at the same search depth. Every sentence is built from something measured on the board: a capture, a fork, a piece aimed at the king. Sacrifices get a second, longer look.'],
+  ['The coach', 'Stockfish, running in your browser, says how good each move is. The words are this project\'s own: every sentence is built from something measured on the board: a capture, a fork, a piece aimed at the king.'],
+  ['Maia', 'Neural networks from the University of Toronto and Microsoft Research, trained on millions of human games to predict the move a person of a given rating would play. This project runs them with its own numpy code. The coach also uses them to say how many people would have found a move.'],
   ['Zero', 'A separate player: a small neural network in plain numpy and Monte Carlo tree search, trained only by playing itself.'],
 ]
 
@@ -31,7 +32,7 @@ export default function Engine() {
     <section className="page">
       <div>
         <h1>Inside the <em>engine</em></h1>
-        <p className="lead">Written from scratch in Python. No chess library is used anywhere: the board, the rules and the search are all mine.</p>
+        <p className="lead">The rules, the search, the coach's words and Zero are written from scratch in Python, without a chess library. For play at full speed two open-source engines help out: Maia, who plays like a person, and Stockfish, who does the coach's calculating.</p>
       </div>
       <ol className="parts">{PARTS.map(([t, d]) => <li key={t}><b>{t}</b><p>{d}</p></li>)}</ol>
       <div className="engine-grid">
@@ -53,7 +54,7 @@ export default function Engine() {
               <div><dt>Best move</dt><dd>{bench.best_san}</dd></div>
             </dl>
           )}
-          <p className="muted small">Stockfish searches millions of positions a second in optimised C++; a Python engine reaches thousands. The search ideas are the same, so the next step is a faster core, not new ideas.</p>
+          <p className="muted small">Stockfish searches millions of positions a second in optimised C++; a Python engine reaches thousands. The search ideas are the same, but the speed is not, which is why the coach now asks Stockfish.</p>
         </div>
       </div>
     </section>

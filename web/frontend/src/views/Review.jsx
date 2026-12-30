@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Board, { EvalBar } from '../components/Board'
 import Icon from '../components/Icon'
 import Moves, { Verdict } from '../components/Moves'
-import { coachReview, positionOf, sanToUci } from '../lib/api'
+import { positionOf, sanToUci } from '../lib/api'
+import { judge, peopleSay } from '../lib/coach'
 import { formatScore } from '../lib/game'
 import { LABEL, LABELS, accuracyOf, countLabels, sansFromPgn, winChance } from '../lib/review'
 
@@ -48,7 +49,7 @@ function Reviewed({ game, onClose }) {
       setPos(await positionOf({ moves }, ctl.signal))
       for (let i = 0; i < moves.length; i++) {
         if (rowsRef.current[i]) continue
-        const r = await coachReview({ moves: moves.slice(0, i + 1), movetime_ms: 450 }, ctl.signal)
+        const r = await judge({ moves: moves.slice(0, i + 1), rating: 1500, ms: 200 }, ctl.signal)
         if (ctl.signal.aborted) return
         setRows((x) => { const y = [...x]; y[i] = r; return y })
       }
@@ -98,7 +99,7 @@ function Reviewed({ game, onClose }) {
           {error && <p className="error">{error} <button className="text" onClick={() => setAgain((a) => a + 1)}>Try again</button></p>}
           {ready < total && !error && <div className="progress-line"><span className="muted small">Reviewing move {Math.ceil((ready + 1) / 2)} of {Math.ceil(total / 2)}</span><div className="progress"><i style={{ transform: `scaleX(${ready / total})` }} /></div></div>}
           <div className="coach">
-            {row ? <Verdict row={row}>{row.best_text && row.best !== row.uci && !['book', 'best'].includes(row.label) && <p className="better"><span>{row.best_text}</span></p>}</Verdict>
+            {row ? <Verdict row={row} people={peopleSay(row)}>{row.best_text && row.best !== row.uci && !['book', 'best'].includes(row.label) && <p className="better"><span>{row.best_text}</span></p>}</Verdict>
               : <p className="muted">{ply ? 'This move is still being checked.' : 'Step through with the arrows, or jump to a turning point.'}</p>}
             <div className="row">
               {turning && <button onClick={() => next(['mistake', 'blunder'])}>Next mistake</button>}

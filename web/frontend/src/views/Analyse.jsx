@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import Board, { EvalBar } from '../components/Board'
 import Icon from '../components/Icon'
 import Moves from '../components/Moves'
-import { analyse, positionOf } from '../lib/api'
+import { coachWords, positionOf } from '../lib/api'
+import { think as search } from '../lib/coach'
 import { formatScore, resultText, START_FEN } from '../lib/game'
 import { useStored } from '../lib/store'
 
@@ -12,28 +13,31 @@ export default function Analyse() {
   const [fenInput, setFenInput] = useState('')
   const [pos, setPos] = useState(null)
   const [an, setAn] = useState(null)
+  const [here, setHere] = useState(null)
   const [flip, setFlip] = useState(false)
-  const [think, setThink] = useState(900)
+  const [think, setThink] = useState(2000)
   const [error, setError] = useState('')
   const step = (c) => setS({ ...s, cursor: Math.max(0, Math.min(moves.length, c)) })
 
   useEffect(() => {
-    const ctl = new AbortController()
-    setAn(null); setError('')
+    const ctl = new AbortController(), { signal } = ctl
+    setError('')
     const run = async () => {
-      const p = await positionOf({ fen: root, moves }, ctl.signal)
-      setPos(p)
-      setAn(await analyse({ fen: root, moves: moves.slice(0, cursor), movetime_ms: think }, ctl.signal))
+      const at = moves.slice(0, cursor)
+      setPos(await positionOf({ fen: root, moves }, signal))
+      const p = await positionOf({ fen: root, moves: at }, signal)
+      setHere(p); setAn(null)
+      if (p.result) return
+      const sign = p.turn === 'white' ? 1 : -1
+      const show = (t, more) => { if (!signal.aborted && t.lines[0]) setAn({ score_cp: sign * t.lines[0].score, depth: t.depth, nodes: t.nodes, lines: t.lines, pv: t.lines[0].pv, best: t.lines[0].uci, ...more }) }
+      const t = await search({ fen: root === START_FEN ? undefined : root, moves: at, ms: think, lines: 3, signal, onInfo: (i) => { if (i.depth > 7) show(i) } })
+      const lines = await Promise.all(t.lines.map((l) => positionOf({ fen: root, moves: [...at, ...l.pv.slice(0, 7)] }, signal).then((q) => ({ uci: l.uci, cp: sign * l.score, text: q.san.slice(at.length).join(' ') }))))
+      const { look } = await coachWords({ fen: root, moves: at, look: true, now: { depth: t.depth, lines: t.lines.map(({ uci, score, pv }) => ({ uci, score, pv: pv.slice(0, 12) })) } }, signal)
+      show(t, { said: lines, why: look.hints.at(-1).text.replace(/ Then .*/, '') })
     }
     run().catch((e) => { if (e.name !== 'AbortError') setError(e.message) })
     return () => ctl.abort()
   }, [root, moves, cursor, think])
-  const [here, setHere] = useState(null)
-  useEffect(() => {
-    const ctl = new AbortController()
-    positionOf({ fen: root, moves: moves.slice(0, cursor) }, ctl.signal).then(setHere).catch(() => {})
-    return () => ctl.abort()
-  }, [root, moves, cursor])
   useEffect(() => {
     const k = (e) => { if (/INPUT|SELECT/.test(e.target.tagName)) return; if (e.key === 'ArrowLeft') step(cursor - 1); else if (e.key === 'ArrowRight') step(cursor + 1); else return; e.preventDefault() }
     addEventListener('keydown', k); return () => removeEventListener('keydown', k)
@@ -65,14 +69,14 @@ export default function Analyse() {
           {result ? <h2>{resultText(result, here.winner)}</h2> : (
             <>
               <p className="verdict-head"><b>{an ? formatScore(an.score_cp) : 'Thinking'}</b>
-                {an ? <span className="muted">{an.mate ? 'forced mate' : Math.abs(an.score_cp) < 40 ? 'level' : an.score_cp > 0 ? 'White is better' : 'Black is better'}</span> : <span className="dots"><i /><i /><i /></span>}</p>
+                {an ? <span className="muted">{Math.abs(an.score_cp) > 20000 ? 'forced mate' : Math.abs(an.score_cp) < 40 ? 'level' : an.score_cp > 0 ? 'White is better' : 'Black is better'}</span> : <span className="dots"><i /><i /><i /></span>}</p>
               {an?.why && <p>{an.why}</p>}
-              {an?.pv_san?.length > 1 && <p className="muted">Best line: {an.pv_san.join(' ')}</p>}
+              {an?.said && <ul className="lines">{an.said.map((l) => <li key={l.uci}><button onClick={() => play(l.uci)} title="Play this move"><b>{formatScore(l.cp)}</b><span>{l.text}</span></button></li>)}</ul>}
               <div className="row">
                 <button className="cta" disabled={!an?.best} onClick={() => play(an.best)}>Play the best move</button>
-                <label className="think">Think for <select value={think} onChange={(e) => setThink(Number(e.target.value))}>{[[400, '0.4 s'], [900, '0.9 s'], [2000, '2 s'], [4000, '4 s']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+                <label className="think">Think for <select value={think} onChange={(e) => setThink(Number(e.target.value))}>{[[1000, '1 s'], [2000, '2 s'], [5000, '5 s'], [15000, '15 s']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
               </div>
-              {an && <p className="muted small">{an.depth} moves deep, {an.nodes.toLocaleString('en-IN')} positions in {(an.ms / 1000).toFixed(1)} s</p>}
+              {an && <p className="muted small">Stockfish, {an.depth} half-moves deep, {an.nodes.toLocaleString('en-IN')} positions</p>}
             </>
           )}
         </div>

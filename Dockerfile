@@ -13,6 +13,7 @@ COPY requirements-web.txt .
 RUN pip install --no-cache-dir -r requirements-web.txt
 COPY engine ./engine
 COPY zero ./zero
+COPY maia ./maia
 COPY web/__init__.py web/server.py ./web/
 COPY --from=ui /ui/dist ./web/frontend/dist
 # visitors of a hosted copy must not be able to start hours of training

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import Board from '../components/Board'
 import Icon from '../components/Icon'
-import { coachReview, positionOf } from '../lib/api'
+import { positionOf } from '../lib/api'
+import { judge } from '../lib/coach'
 import { sideToMove } from '../lib/game'
 import { OPERA } from '../lib/opera'
 import { sound } from '../lib/sound'
@@ -57,7 +58,7 @@ function Puzzle({ p, tabs, index, total, done, onSolved, onNext }) {
     try {
       await show(uci)
       if (uci === p.best) { setNote(p.why || `${p.bestSan} it is.`); setState('right'); onSolved(); return }
-      const row = await coachReview({ fen: p.fen, moves: [uci] })
+      const row = await judge({ fen: p.fen, moves: [uci] })
       const ok = ['best', 'excellent', 'brilliant'].includes(row.label) && p.label !== 'classic'
       setNote(ok ? `${row.text} That works too. The engine's first choice was ${p.bestSan}.` : p.label === 'classic' && ['best', 'excellent', 'good', 'brilliant'].includes(row.label) ? `${row.text} A fair move, but look for the sacrifice.` : row.text)
       setState(ok ? 'right' : 'wrong')
