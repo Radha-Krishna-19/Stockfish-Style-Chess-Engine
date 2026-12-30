@@ -31,7 +31,7 @@ export default function OpeningPicker({ value, onPick }) {
         {hits.length > found.length && <li className="muted small">{hits.length - found.length} more. Keep typing to narrow it down.</li>}
         {!found.length && <li className="muted">No opening in the book matches “{q}”.</li>}
       </ul>
-      {value && <p className="picker-note">{value.note || 'The coach asks you for each move, then theory continues with every sensible reply.'}{seen.met > 0 && ` You have met ${seen.met} of the ${seen.known} replies you could have faced so far.`}</p>}
+      {value && (value.note || seen.met > 0) && <p className="picker-note">{value.note}{seen.met > 0 && ` ${seen.met} of ${seen.known} replies met.`}</p>}
     </div>
   )
 }

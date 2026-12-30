@@ -2,20 +2,23 @@ import { useEffect, useState } from 'react'
 import Icon from './components/Icon'
 import Settings from './components/Settings'
 import { trainingState } from './lib/api'
-import { read, write } from './lib/store'
+import { newGame } from './lib/newgame'
 import Analyse from './views/Analyse'
 import Engine from './views/Engine'
 import Games from './views/Games'
 import Play from './views/Play'
 import Review from './views/Review'
-import Train from './views/Train'
+import Openings from './views/Openings'
+import Puzzles from './views/Puzzles'
+import Tal from './views/Tal'
 import Zero from './views/Zero'
 
-const TABS = [['play', 'Play', 'board'], ['train', 'Puzzles', 'target'], ['review', 'Review', 'check'], ['analyse', 'Analysis', 'scope'], ['games', 'Games', 'list'], ['zero', 'Zero', 'spark'], ['engine', 'Engine', 'chip']]
+const TABS = [['play', 'Play', 'board'], ['puzzles', 'Puzzles', 'target'], ['tal', 'Tal', 'flame'], ['openings', 'Openings', 'book'], ['review', 'Review', 'check'], ['analyse', 'Analysis', 'scope'], ['games', 'Games', 'list'], ['zero', 'Zero', 'spark'], ['engine', 'Engine', 'chip']]
 const fromHash = () => { const h = location.hash.slice(1); return TABS.some(([k]) => k === h) ? h : 'play' }
 
 export default function App() {
   const [tab, setTab] = useState(fromHash)
+  const [visit, setVisit] = useState(0)              // pressing a menu item always opens its first page
   const [reviewing, setReviewing] = useState(null)
   useEffect(() => { const f = () => setTab(fromHash()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
   const [learning, setLearning] = useState(false)      // Zero trains in the background: say so on its tab
@@ -25,9 +28,9 @@ export default function App() {
     const id = setInterval(ask, 10000)
     return () => clearInterval(id)
   }, [tab])
-  const go = (t) => { location.hash = t; setTab(t); scrollTo(0, 0) }
+  const go = (t) => { location.hash = t; setTab(t); setVisit((v) => v + 1); scrollTo(0, 0) }
   const review = (game) => { setReviewing(game); go('review') }
-  const playZero = () => { write('setup', { ...read('setup', { human: 'white', clockId: 'none', coach: 'quiet' }), pace: 'human', bot: 'zero', opening: null }); go('play') }
+  const playZero = () => { newGame({ bot: 'zero', human: 'white' }); go('play') }
 
   return (
     <div className="app">
@@ -39,9 +42,11 @@ export default function App() {
         <nav aria-label="Main">{TABS.map(([k, l, icon]) => <a key={k} href={`#${k}`} aria-current={tab === k ? 'page' : undefined} onClick={(e) => { e.preventDefault(); go(k) }}><Icon name={icon} size={20} /><span>{l}</span>{k === 'zero' && learning && <i className="on-air" role="img" aria-label="training now" />}</a>)}</nav>
         <Settings />
       </header>
-      <main key={tab} className="view">
-        {tab === 'play' && <Play onReview={review} />}
-        {tab === 'train' && <Train onPlay={() => go('play')} />}
+      <main key={`${tab}${visit}`} className="view">
+        {tab === 'play' && <Play onReview={review} onLeave={go} />}
+        {tab === 'puzzles' && <Puzzles />}
+        {tab === 'tal' && <Tal onStart={() => go('play')} />}
+        {tab === 'openings' && <Openings onStart={() => go('play')} />}
         {tab === 'review' && <Review given={reviewing} />}
         {tab === 'analyse' && <Analyse />}
         {tab === 'games' && <Games onReview={review} onPlay={() => go('play')} />}

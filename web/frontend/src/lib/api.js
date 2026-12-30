@@ -29,6 +29,9 @@ export const zeroInfo = () => get('/api/zero')
 export const trainingState = () => get('/api/zero/training')
 export const startTraining = (minutes) => post('/api/zero/training/start', { minutes })
 export const stopTraining = () => post('/api/zero/training/stop', {})
+export const nextPuzzle = (set, rating, seen) => post('/api/train/next', { set, rating, seen })
+let tal
+export const talGames = () => (tal ||= get('/api/train/tal').then((r) => r.games).catch((e) => { tal = null; throw e }))
 let openings, bots
 export const listOpenings = () => (openings ||= get('/api/openings').catch((e) => { openings = null; throw e }))
 export const listBots = () => (bots ||= get('/api/bots').catch((e) => { bots = null; throw e }))

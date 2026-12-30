@@ -51,7 +51,9 @@ LEARNING_RATE = 1e-4
 AVERAGE = 0.0015            # the version that plays is a running average of recent weights
 KEEP_POSITIONS = 400_000    # recent positions it learns from
 FIRST_POSITIONS = 100_000   # collected before the first lesson; a handful of games teaches bad habits
-TEST_GAMES = 60
+# 60 games once crowned ten versions in a row that were no better: over 1,000 games the last
+# scored 50.9% against the first. Luck alone passes this test about one time in fifteen.
+TEST_GAMES, TEST_SCORE = 200, 0.55
 SHOWN = 6                    # games each worker shows to people watching
 WORTH = {'P': 1, 'N': 3, 'B': 3, 'R': 5, 'Q': 9}
 
@@ -267,7 +269,7 @@ def main():
     ap.add_argument("--games", type=int, default=96, help="self-play games per generation")
     ap.add_argument("--sims", type=int, default=96)
     ap.add_argument("--workers", type=int, default=max(1, cores - (1 if cores > 2 else 0)))
-    ap.add_argument("--test-every", type=int, default=10, help="play the best version every N rounds")
+    ap.add_argument("--test-every", type=int, default=20, help="play the best version every N rounds")
     ap.add_argument("--from-app", action="store_true", help="stop when the web app closes")
     a = ap.parse_args()
     os.makedirs(GENERATIONS, exist_ok=True)
@@ -332,7 +334,7 @@ def main():
         if not v:
             return
         score = (v["win"] + v["draw"] / 2) / TEST_GAMES
-        rec = {"gen": gen, "games": total, "vs": best, "vs_best": v, "best": score >= 0.53}
+        rec = {"gen": gen, "games": total, "vs": best, "vs_best": v, "best": score >= TEST_SCORE}
         if rec["best"]:
             avg.save(gen_path(gen))           # the file first, then the record that points to it
             hist.append(rec)

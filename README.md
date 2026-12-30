@@ -2,7 +2,7 @@
 
 ![Playing the engine in the browser](web/demo.gif)
 
-*Learning the Alien Gambit with the coach, a blunder caught before the opponent can answer, then Morphy's queen sacrifice from the Opera Game.*
+*Pick an opponent and play, find Tal's moves in his own games, then Morphy's queen sacrifice from the Opera Game.*
 
 **Run it in one command:** `docker build -t chess-web . && docker run -p 8000:8000 chess-web`, then open http://localhost:8000.
 
@@ -28,22 +28,22 @@ walks through every concept and algorithm used here in detail.
 ## Play it in the browser (web version)
 
 A **FastAPI** backend and a **React** front end, built to feel like playing a person online:
-the opponent answers in a second or so, a blunder is caught in under half a second, and hints
-are ready about a second after the reply.
+pick a face, press Play. Nothing talks to you during a game unless you switch the coach on.
 
-**What is mine and what is not.** The rules, the Python engine, the bots, the coach's words, the
-opening lessons, Zero and the whole interface are my own code. Two open-source engines do what a
-Python engine cannot: [Maia](maia/README.md) suggests the moves a human would consider (I wrote the
-numpy code that runs its networks), and [Stockfish](https://github.com/official-stockfish/Stockfish),
+**What belongs to this project and what does not.** The rules, the Python engine, the bots, the coach's
+words, the opening lessons, Zero and the interface were written for it. Two open-source engines do what a
+Python engine cannot: [Maia](maia/README.md) suggests the moves a human would consider (run here by
+this project's own numpy code), and [Stockfish](https://github.com/official-stockfish/Stockfish),
 compiled to WebAssembly by [stockfish.js](https://github.com/nmrugg/stockfish.js), does the coach's
 calculating inside your browser and keeps the stronger opponents from blundering.
 
 | Page | What it does |
 |---|---|
-| **Play** | Human-like opponents from 600 to 2300 on one slider, Stockfish from 2500 to full strength, my own five bots, and Zero. They take their time over hard moves and answer obvious ones at once (or always fast, if you prefer). A coach reviews every move as you play, asks what you see, gives hints in steps and stops you before a blunder. Clocks, premoves, take-backs. |
-| **Learn an opening** | Choose from 3,160 named openings, as White or Black, against any bot or Zero. The coach asks for the next move of the line, accepts other move orders into the same position, and shows what else the opponent could have played. |
-| **Puzzles** | Your own blunders and missed sacrifices come back as puzzles, plus three sacrifices from Morphy's Opera Game. |
-| **Review** | Any finished game or pasted PGN: a label and a reason for each move, accuracy, an evaluation graph, jumps to mistakes and sacrifices. |
+| **Play** | Fourteen human-like opponents from 600 to 2300, Stockfish from 2500 to full strength, five bots of this project's own engine, and Zero. They answer obvious moves at once and take their time over hard ones. Optional coach, hints, take-backs, clocks, premoves. |
+| **Puzzles** | 4,400 real positions from Lichess, picked near your own puzzle rating, and the mistakes from your games. |
+| **Tal** | Training in attack, after Mikhail Tal. *Be Tal*: find his moves in his own games. *Sacrifice or not?*: real positions where the tempting sacrifice wins, mixed with ones where it loses. *Tal game*: start from a sharp opening, with a count of the sacrifices you found, missed and played too early. |
+| **Openings** | Any of 3,160 named openings, against theory that answers with every sensible reply. |
+| **Review** | Any finished game or pasted PGN: a label and a reason for each move, accuracy, and an evaluation graph. |
 | **Analysis** | A free board for both sides or any FEN, with the three best lines and why the first is best. |
 | **Games** | Your history, results, accuracy and openings, kept in this browser. |
 | **Zero** | An AlphaZero-style player that learned only by playing itself. Press one button to train it and watch its games live, compare an early version with the latest, or play it. See [zero/README.md](zero/README.md). |
@@ -63,6 +63,14 @@ behind, but there is real pressure on the king) or simply a lost piece.
 - **Would a person find it?** Maia predicts what people of a rating play, so the coach can say
   "about 8% of 1500 players find O-O", or that your slip is a common one.
 
+### Sacrifices that work, and sacrifices that do not
+
+Ordinary puzzles give the answer away: you know there is a winning move. So one position in three
+here is a trap. `tools/build_training.py` made them from real games: a sacrifice next to the king
+that Maia says people like to play, that Stockfish says loses at least two pawns' worth, with a
+sound quiet move available. Tal's sacrifices were checked the same way, and the page says so when
+one of his was unsound.
+
 ### Learning an opening with all its variations
 
 One memorised line is not an opening. In a lesson the opponent picks among every sensible
@@ -74,7 +82,7 @@ replies you have not faced yet come first. Once theory ends, it plays on at the 
 ### Why the opponents do not repeat themselves
 
 Maia's move is drawn from its prediction, so a 1500 opponent plays 1...e5 about as often as
-1500-rated people do. My own bots needed more work:
+1500-rated people do. The project's own bots needed more work:
 
 An alpha-beta search is deterministic, so it used to answer 1.e4 the same way every game.
 Now a book of hand-picked lines, looked up by position hash, is sampled by each bot's taste and
@@ -89,6 +97,7 @@ gets worse, which is closer to a human beginner than a strong engine with less t
   `POST /api/coach/look` (question, hints, threat, attack meter), `POST /api/coach/review` (judge one
   move), `POST /api/coach/words` (the same two, worded from Stockfish's results),
   `POST /api/maia/move`, `POST /api/zero/move`, `GET /api/bots`, `GET /api/openings`, `GET /api/zero`,
+  `POST /api/train/next`, `GET /api/train/tal`,
   `GET /api/zero/training` and `POST .../start`, `.../stop` (from the same computer only).
   Also `GET /api/health` and `GET /api/metrics` (Prometheus: searches, search time, busy turn-aways).
 - **Move labels** use the same idea as Lichess: centipawns are turned into a winning chance
@@ -152,7 +161,7 @@ transposition table). `tests/test_search.py` checks the search finds a back-rank
 takes a free queen, avoids stalemating a won position and respects its time limit.
 
 ```
-python -m pytest -q          # 139 tests, about 40 seconds
+python -m pytest -q          # 143 tests, about 40 seconds
 ```
 
 Measured on one cloud CPU core: about 15,000 to 20,000 search nodes a second, roughly twice
@@ -178,7 +187,7 @@ engine/
   bots.py        The opponents: strength, taste, human-like mistakes
   coach.py       Move labels, sacrifice verdicts, hints, all in words
   rules.py       Game-end detection: checkmate/stalemate/draws
-maia/            Human-like opponents: published networks, run by my numpy code
+maia/            Human-like opponents: published networks, run in numpy
 zero/            The self-taught player: network, tree search, training
 web/             FastAPI server and the React front end
 engine_main.py   Runs the engine as a UCI-lite subprocess (what the UI launches)
@@ -271,7 +280,7 @@ same five commands could drive it too.
 - The coach explains tactics, development and king safety well, and long-term plans hardly at all:
   Stockfish knows the best move, but the words cover only what can be measured on the board.
 - The human-like opponents were matched to Stockfish's rating scale (see
-  [maia/README.md](maia/README.md)); a chess site's ratings will differ. My own bots are not calibrated.
+  [maia/README.md](maia/README.md)); a chess site's ratings will differ. The project's own bots are not calibrated.
 - Evaluation is hand-tuned heuristics, not tuned against real game data or
   a neural network (NNUE) like modern engines use.
 
@@ -288,5 +297,8 @@ GPL software. What comes from others:
 | Pieces: Merida | Armando Hernandez Marroquin | GPL-2.0-or-later |
 | Pieces: Cburnett | Colin M.L. Burnett | GPL-2.0-or-later |
 | Pieces: Modern (mpchess) | Maxime Chupin | GPL-3.0-or-later |
-| Sounds ("sfx") | Enigmahack | AGPL-3.0-or-later |
+| Sounds | Kenney, kenney.nl | CC0 |
+| Opponents' faces | [Personas](https://personas.draftbit.com/) by Draftbit, drawn with DiceBear | CC BY 4.0 |
+| Puzzles | Lichess, via [M. Cognetta's set](https://github.com/mcognetta/lichess-combined-puzzle-game-db) | CC0 |
+| Tal's game scores | public tournament records, collected by [B. Erdelyi](https://github.com/brianerdelyi/ChessPGN) and PGN Mentor | facts |
 | Opening names | Lichess | CC0 |

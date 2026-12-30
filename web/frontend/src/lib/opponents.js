@@ -10,21 +10,21 @@ import { Missing, Stockfish } from './engine'
 //   likely. It was fitted to matches against Stockfish at set ratings, see maia/README.md.
 const LOOSE = { 600: 2.4, 800: 1.8, 900: 1.4 }
 const care = (r) => (r <= 1100 ? null : 740 * Math.exp((1348 - r) / 441))
-const NOTE = {
-  600: 'Knows the rules. Leaves pieces hanging most games.', 800: 'Sees simple captures, misses most threats.', 900: 'Develops, attacks, then forgets a piece.',
-  1100: 'Plays real openings, falls for two-move tricks.', 1200: 'Likes to attack early. Can be tricked.', 1300: 'Punishes most hanging pieces.',
-  1400: 'Has a plan, and loses the thread when it gets messy.', 1500: 'A club player. Your mistakes start to cost.', 1600: 'Spots common tactics and knows its openings.',
-  1700: 'Rarely blunders outright. You need to outplay it.', 1800: 'Strong club player. Punishes loose moves.', 1900: 'Few mistakes, and patient in endgames.',
-  2100: 'Expert strength with human ideas.', 2300: 'Master strength. Still chooses the moves a person would.',
+const WHO = {
+  600: ['Milo', 'I just learned how the horse moves!'], 800: ['Asha', 'Go easy on me.'], 900: ['Theo', 'I attack first and think later.'],
+  1100: ['Nina', 'Careful, I know a few tricks.'], 1200: ['Kabir', 'Let’s make it messy.'], 1300: ['Elena', 'Leave a piece hanging. I dare you.'],
+  1400: ['Omar', 'I always have a plan. Sometimes two.'], 1500: ['Mira', 'Small mistakes add up.'], 1600: ['Jonas', 'I’ve seen this opening before.'],
+  1700: ['Leela', 'You’ll have to earn it.'], 1800: ['Viktor', 'I don’t give pieces away.'], 1900: ['Ingrid', 'I’m happy to win slowly.'],
+  2100: ['Dev', 'Show me something new.'], 2300: ['Sofia', 'Play well. I will.'],
 }
-export const PEOPLE = Object.keys(NOTE).map(Number).map((r) => ({
-  id: `maia-${r}`, name: 'Maia', rating: r, short: String(r), net: Math.min(1900, Math.max(1100, r)), loose: LOOSE[r] || 1, care: care(r), blurb: NOTE[r],
-  face: r < 1100 ? 'P' : r < 1400 ? 'N' : r < 1700 ? 'B' : r < 2000 ? 'R' : 'Q' }))
-export const MACHINES = [[2500, 'Grandmaster strength.'], [2800, 'World champion strength.'], [0, 'Full strength. Nobody beats this.']]
-  .map(([r, blurb]) => ({ id: `sf-${r || 'max'}`, name: 'Stockfish', rating: r || null, short: r ? String(r) : 'Max', elo: r, face: 'K', blurb }))
-export const ZERO = { id: 'zero', name: 'Zero', short: 'Zero', face: 'K', blurb: 'Taught itself from the rules alone, by playing itself. You can train it further.' }
+export const PEOPLE = Object.keys(WHO).map(Number).map((r) => ({
+  id: `maia-${r}`, name: WHO[r][0], rating: r, says: WHO[r][1], img: `/faces/${WHO[r][0].toLowerCase()}.svg`, net: Math.min(1900, Math.max(1100, r)), loose: LOOSE[r] || 1, care: care(r) }))
+export const MACHINES = [[2500, 'Grandmaster strength.'], [2800, 'World champion strength.'], [0, 'Nobody beats me.']]
+  .map(([r, says]) => ({ id: `sf-${r || 'max'}`, name: 'Stockfish', rating: r || null, tag: r ? String(r) : 'Max', elo: r, face: 'K', says }))
+export const ZERO = { id: 'zero', name: 'Zero', face: 'Q', says: 'Nobody taught me. I worked it out.' }
+export const GROUPS = [['Beginner', PEOPLE.slice(0, 3)], ['Intermediate', PEOPLE.slice(3, 8)], ['Advanced', PEOPLE.slice(8, 12)], ['Master', PEOPLE.slice(12)], ['Engines', MACHINES]]
 const cap = (s) => s[0].toUpperCase() + s.slice(1)
-export const find = (id, ours = []) => [...PEOPLE, ...MACHINES, ZERO, ...ours].find((o) => o.id === id) || { id, name: cap(id), short: cap(id) }
+export const find = (id, ours = []) => [...PEOPLE, ...MACHINES, ZERO, ...ours].find((o) => o.id === id) || { id, name: cap(id) }
 export const kindOf = (id) => (id.startsWith('maia-') ? 'people' : id.startsWith('sf-') ? 'machines' : 'ours')
 // whose choices to compare yours with: people like your opponent, or an average club player
 export const peerRating = (o) => Math.min(1900, Math.max(1100, o.rating || 1500))

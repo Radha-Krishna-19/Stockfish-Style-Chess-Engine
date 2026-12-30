@@ -25,8 +25,8 @@ Without the app (or double-click `train_zero.bat` on Windows):
 python -m zero.train --minutes 60
 ```
 
-Every 10 rounds the new Zero plays 60 games against its best version so far. Only if it wins
-that match is it saved and used. If it is clearly worse twice running, training goes back to
+Every 20 rounds the new Zero plays 200 games against its best version so far. It is saved and used only if it scores
+at least 55%. If it is clearly worse twice running, training goes back to
 the best version. It learns only from games against itself; test games teach it nothing.
 
 The page can only start training on the computer that runs the server, because it uses most

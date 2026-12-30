@@ -10,7 +10,7 @@ export default function Moves({ sans, reviews = [], ply, onPick, empty = 'Moves 
   }, [ply, sans.length])
   return (
     <ol className="moves" aria-label="Moves" ref={box}>
-      {!sans.length && <li className="muted empty">{empty}</li>}
+      {!sans.length && empty && <li className="muted empty">{empty}</li>}
       {sans.map((_, i) => i % 2 === 0 && (
         <li key={i}><span className="n">{i / 2 + 1}.</span>
           {[i, i + 1].map((j) => {
@@ -41,4 +41,11 @@ export function Verdict({ row, brief = false, people, children }) {
       {children}
     </div>
   )
+}
+
+const firstSentence = (t) => (t.match(/^.*?[.!?](?=\s+[A-Z(]|$)/) || [t])[0]
+/** One line about one move. */
+export function Comment({ row, onShow, children }) {
+  const l = LABEL[row.label]
+  return <p className="comment"><span className="tag" style={{ background: l.color, color: l.ink }}>{l.icon}</span><span><b>{row.san}</b> {firstSentence(row.text).replace(new RegExp(`^${row.san.replace(/[+#=]/g, '\\$&')} `), '')} {onShow && <button className="text" onClick={onShow}>Show {row.best_san}</button>}{children}</span></p>
 }

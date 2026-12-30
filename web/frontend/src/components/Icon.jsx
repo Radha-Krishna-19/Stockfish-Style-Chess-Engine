@@ -1,5 +1,6 @@
 // One consistent stroke icon set for the controls.
 const P = {
+  flame: 'M12 3c1 4 5 5.5 5 10.5a5 5 0 01-10 0c0-2 1-3 2-4 .3 1.500 1 2 1.500 2C11 9 10 6 12 3z', book: 'M4 5c3-1 6-1 8 1 2-2 5-2 8-1v13c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v13', stop: 'M12 3a9 9 0 100 18 9 9 0 000-18M6 6l12 12',
   board: 'M4 4h16v16H4zM4 12h16M12 4v16', target: 'M12 3a9 9 0 100 18 9 9 0 000-18M12 8a4 4 0 100 8 4 4 0 000-8', check: 'M4 6h9M4 12h6M4 18h6M13 16l3 3 5-7', scope: 'M10.5 4a6.5 6.5 0 100 13 6.5 6.5 0 000-13M15.5 15.5L21 21', list: 'M4 6h16M4 12h16M4 18h10', spark: 'M12 3v5M12 16v5M3 12h5M16 12h5M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3', chip: 'M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4',
   clock: 'M12 3a9 9 0 100 18 9 9 0 000-18M12 7v5l3 2',
   first: 'M6 5v14M18 6l-8 6 8 6V6z', prev: 'M15 6l-6 6 6 6', next: 'M9 6l6 6-6 6', last: 'M18 5v14M6 6l8 6-8 6V6z',

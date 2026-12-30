@@ -6,6 +6,7 @@ in the Python engine; the browser only draws the board.
 
 Run:  uvicorn web.server:app --port 8000
 """
+import functools
 import json
 import math
 import mimetypes
@@ -763,6 +764,59 @@ def san_to_uci(req: SanRequest):
         out.append(match.uci())
         board.make_move(match)
     return {"moves": out}
+
+
+# --------------------------------------------------------------------- training sets
+# Made by tools/build_training.py from Lichess puzzles (CC0) and Tal's games.
+_TRAIN = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "engine", "data", "train")
+
+
+@functools.lru_cache(maxsize=None)
+def _training_set(name):
+    with open(os.path.join(_TRAIN, name + ".json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _trap_rating(tempting):
+    return int(min(1900, 1000 + (tempting - 0.06) * 2000))       # the more people fall for it, the harder it is
+
+
+@functools.lru_cache(maxsize=None)
+def _pool(name):
+    """[(rating, item as the page gets it)], easiest first."""
+    if name == "puzzles":
+        rows = _training_set("puzzles")
+    else:
+        rows = _training_set("sacrifices")
+    out = [(r, {"id": i, "kind": "line", "fen": fen, "moves": moves.split(), "rating": r}) for i, fen, moves, r, _ in rows]
+    if name == "tal":
+        for i, fen, trap, best, line, tempting, _, _ in _training_set("traps"):
+            r = _trap_rating(tempting)
+            out.append((r, {"id": i, "kind": "trap", "fen": fen, "trap": trap, "best": best, "moves": line.split(), "rating": r}))
+    return sorted(out, key=lambda x: x[0])
+
+
+class NextPuzzle(BaseModel):
+    set: str = Field(pattern="^(puzzles|tal)$")
+    rating: int = Field(default=1200, ge=100, le=3500)
+    seen: list[str] = Field(default_factory=list, max_length=2000)
+
+
+@app.post("/api/train/next")
+def next_puzzle(req: NextPuzzle):
+    """A position near your rating that you have not seen. In the Tal set, one in three is a trap."""
+    seen = set(req.seen)
+    pool = [x for x in _pool(req.set) if x[1]["id"] not in seen] or _pool(req.set)
+    if req.set == "tal":
+        kind = "trap" if random.random() < 0.36 else "line"
+        pool = [x for x in pool if x[1]["kind"] == kind] or pool
+    near = sorted(pool, key=lambda x: abs(x[0] - req.rating))[:40]
+    return random.choice(near)[1]
+
+
+@app.get("/api/train/tal")
+def tal_games():
+    return {"games": _training_set("tal")}
 
 
 # Read the opening theory while the first page loads, so the first move is not slow.

@@ -13,7 +13,8 @@ const nice = (n) => n.toLocaleString('en-IN')
 const gap = ({ win, draw, loss }) => { const n = win + draw + loss, s = Math.min(1 - 0.5 / n, Math.max(0.5 / n, (win + draw / 2) / n)); return 400 * Math.log10(s / (1 - s)) }
 function climb(gens) {
   let level = 0
-  return gens.filter((g) => g.gen === 0 || (g.vs_best && g.best !== false)).map((g) => { level += g.vs_best ? gap(g.vs_best) : 0; return { ...g, level: Math.round(level) } })
+  // a match of 60 games proves nothing, so only long ones move the line
+  return gens.filter((g) => g.gen === 0 || (g.vs_best && g.best !== false)).map((g) => { const v = g.vs_best; level += v && v.win + v.draw + v.loss >= 200 ? gap(v) : 0; return { ...g, level: Math.round(level) } })
 }
 
 export default function Zero({ onPlay }) {
@@ -32,7 +33,7 @@ export default function Zero({ onPlay }) {
         {climb(gens).length > 1 && (
           <>
             <h2>Is it learning?</h2>
-            <p className="lead">Every 10 rounds the new Zero plays 60 games against its best version so far. Only if it wins that match does it take over, and a point is added here.</p>
+            <p className="lead">Every 20 rounds the new Zero plays 200 games against its best version. It takes over only with 55% or more. Shorter matches from earlier training do not count here.</p>
             <Progress steps={climb(gens)} />
           </>
         )}

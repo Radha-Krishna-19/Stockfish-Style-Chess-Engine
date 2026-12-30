@@ -29,7 +29,7 @@ export default function Games({ onReview, onPlay }) {
         <div>
           <h2>Played</h2>
           <ul className="game-list">{games.map((g) => (
-            <li key={g.id}><button onClick={() => onReview({ moves: g.moves, reviews: g.reviews })}>
+            <li key={g.id}><button onClick={() => onReview({ moves: g.moves, reviews: g.reviews, human: g.human })}>
               <span className={`res ${g.outcome}`}>{WORD[g.outcome]}</span><b>{g.bot}</b><span className="muted">{g.opening || 'No named opening'}</span>
               <span className="muted small">{Math.ceil(g.moves.length / 2)} moves{g.accuracy !== null ? `, ${g.accuracy.toFixed(0)}%` : ''}</span><time className="muted small">{new Date(g.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</time></button></li>))}</ul>
           {sure ? <div className="row"><span>Delete all {games.length} games?</span><button className="danger" onClick={() => { setGames([]); setSure(false) }}>Delete</button><button onClick={() => setSure(false)}>Keep them</button></div>
