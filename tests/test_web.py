@@ -169,7 +169,7 @@ def test_training_starts_once_shows_its_games_and_reports_a_crash(monkeypatch, t
     monkeypatch.setattr(server.subprocess, "Popen", lambda *a, **k: fake)
     assert client.post("/api/zero/training/start", json={"minutes": 5}).status_code == 200
     assert client.post("/api/zero/training/start", json={"minutes": 5}).status_code == 409
-    game = {"id": "3-0-0", "moves": ["e2e4"], "fen": "x", "value": 0, "end": None}
+    game = {"id": "3-0-0", "moves": ["e2e4"], "fen": "x", "values": [0], "end": None}
     for worker, rnd in ((0, 3), (1, 3), (2, 2)):               # the last file is from an older round
         (tmp_path / f"live_{worker}.json").write_text(json.dumps({"round": rnd, "done": 1, "of": 48, "games": [game], "finished": []}))
     live = client.get("/api/zero/training").json()

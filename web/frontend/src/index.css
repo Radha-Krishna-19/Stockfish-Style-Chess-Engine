@@ -128,7 +128,7 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .evalbar { position: relative; height: var(--b); margin-top: calc(var(--row) + 6px); background: #17110d; overflow: hidden; }
 .board-col:has(> .stepper) { margin-top: 0; }
 .stage:has(.board-col > .board-wrap:first-child) .evalbar { margin-top: 0; }
-.evalbar-white { position: absolute; inset: 0; background: #f4ead5; transform-origin: bottom; transform: translateY(calc(100% - var(--share))); transition: transform .7s var(--out); }
+.evalbar-white { position: absolute; inset: 0; background: #f4ead5; transform-origin: bottom; transform: translateY(calc(100% - var(--share))); transition: transform .3s var(--out); }
 .evalbar.flip .evalbar-white { transform: translateY(calc(-100% + var(--share))); }
 .evalbar span { position: absolute; inset-inline: 0; text-align: center; font-size: 10.5px; font-weight: 700; }
 .evalbar .w { bottom: 5px; color: #1a1410; } .evalbar .b { top: 5px; color: var(--dim); }
@@ -230,7 +230,7 @@ select { min-height: 40px; border: 0; border-bottom: 1px solid var(--line-2); ba
 .bars { display: grid; gap: 14px; } .bars li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; } .bars i { grid-column: 1 / -1; height: 3px; background: var(--line); } .bars u { display: block; height: 100%; background: var(--gold); transition: width .4s var(--out); } .bars.thin { gap: 6px; }
 .versus { display: grid; } .versus label { display: grid; grid-template-columns: 14px 48px 1fr; gap: 10px; align-items: center; } .versus .label { text-transform: capitalize; } .versus select { width: 100%; }
 .learn { margin: 0; max-width: 820px; } .learn svg { width: 100%; height: auto; overflow: visible; } .learn text { fill: var(--dim); font-size: 12px; } .learn polyline { fill: none; stroke-width: 2.5; stroke-linejoin: round; }
-.learn .grid { stroke: var(--line); } .learn .mid { stroke: var(--line-2); stroke-dasharray: 5 6; } .l1 { stroke: var(--gold); } .l2 { stroke: #6fb3b8; }
+.learn .grid { stroke: var(--line); } .learn .mid { stroke: var(--line-2); stroke-dasharray: 5 6; } .l1 { stroke: var(--gold); } .l2 { stroke: #6fb3b8; } .learn circle { fill: var(--gold); }
 .learn figcaption { display: flex; flex-wrap: wrap; gap: 4px 28px; } .learn figcaption i { display: inline-block; width: 18px; height: 3px; margin-right: 8px; vertical-align: middle; } .k1 { background: var(--gold); } .k2 { background: #6fb3b8; }
 pre { margin: 0; padding: 14px 18px; background: rgba(0,0,0,.22); border-left: 2px solid var(--gold); overflow: auto; font: 15px/1.5 ui-monospace, monospace; user-select: all; width: fit-content; max-width: 100%; }
 

@@ -8,7 +8,13 @@ import TrainZero from './TrainZero'
 
 const nice = (n) => n.toLocaleString('en-IN')
 
-const verdict = ({ vs_random: r }) => `Against random moves the latest version won ${r.win}, drew ${r.draw} and lost ${r.loss}, finishing ${Math.abs(r.lead)} points of material ${r.lead >= 0 ? 'ahead' : 'behind'} on average. ${r.draw > r.win ? 'It wins pieces well but often cannot finish the game with mate, so the game ends as a draw.' : 'It has learned to finish games.'}`
+// How much stronger each version is than the first, from the matches between them. A gap of
+// 100 means winning about 64 games in 100. A whitewash only shows "at least this much".
+const gap = ({ win, draw, loss }) => { const n = win + draw + loss, s = Math.min(1 - 0.5 / n, Math.max(0.5 / n, (win + draw / 2) / n)); return 400 * Math.log10(s / (1 - s)) }
+function climb(gens) {
+  let level = 0
+  return gens.filter((g) => g.gen === 0 || (g.vs_best && g.best !== false)).map((g) => { level += g.vs_best ? gap(g.vs_best) : 0; return { ...g, level: Math.round(level) } })
+}
 
 export default function Zero({ onPlay }) {
   const [gens, setGens] = useState(null)
@@ -23,12 +29,11 @@ export default function Zero({ onPlay }) {
     <>
       {mode === 'train' ? <TrainZero tabs={tabs} onMeasured={load} /> : <Versions tabs={tabs} gens={gens} onPlay={onPlay} />}
       <section className="page">
-        {gens.length > 1 && (
+        {climb(gens).length > 1 && (
           <>
             <h2>Is it learning?</h2>
-            <p className="lead">{verdict(gens.at(-1))}</p>
-            <Progress gens={gens} />
-            <p className="muted">A new point is added every 5 rounds, and when a training session finishes.</p>
+            <p className="lead">Every 10 rounds the new Zero plays 60 games against its best version so far. Only if it wins that match does it take over, and a point is added here.</p>
+            <Progress steps={climb(gens)} />
           </>
         )}
         <h2>How it works</h2>
@@ -105,21 +110,20 @@ function Versions({ tabs, gens, onPlay }) {
   )
 }
 
-function Progress({ gens }) {
-  const W = 720, H = 220, L = 34, B = 26, max = gens.at(-1).games || 1
+function Progress({ steps }) {
+  const W = 720, H = 220, L = 44, B = 26, end = steps.at(-1), max = end.games || 1
+  const top = Math.max(500, Math.ceil(end.level / 500) * 500)
   const x = (g) => L + (g.games / max) * (W - L - 12)
-  const top = Math.max(10, Math.ceil(Math.max(...gens.flatMap((g) => [g.vs_random.lead, g.vs_first?.lead ?? 0])) / 5) * 5), low = -5
-  const y = (v) => 10 + ((top - v) / (top - low)) * (H - B - 10)
-  const line = (key) => gens.filter((g) => g[key]).map((g) => `${x(g).toFixed(1)},${y(Math.max(low, g[key].lead)).toFixed(1)}`).join(' ')
-  const end = gens.at(-1)
+  const y = (v) => 10 + (1 - v / top) * (H - B - 10)
   return (
     <figure className="learn">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`After ${nice(end.games)} games Zero ends ${end.vs_random.lead} points of material ahead of random moves and ${end.vs_first.lead} ahead of its untrained self`}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Rating points above the untrained version, now about ${end.level} after ${nice(end.games)} games`}>
         {[0, top / 2, top].map((v) => <g key={v}><line x1={L} x2={W} y1={y(v)} y2={y(v)} className={v === 0 ? 'mid' : 'grid'} /><text x={L - 8} y={y(v) + 4} textAnchor="end">{v}</text></g>)}
-        <polyline points={line('vs_random')} className="l1" /><polyline points={line('vs_first')} className="l2" />
+        <polyline points={steps.map((g) => `${x(g).toFixed(1)},${y(g.level).toFixed(1)}`).join(' ')} className="l1" />
+        {steps.map((g) => <circle key={g.gen} cx={x(g)} cy={y(g.level)} r="4"><title>{`Version ${g.gen}: +${g.level}`}</title></circle>)}
         <text x={L} y={H - 4}>0 games played</text><text x={W - 12} y={H - 4} textAnchor="end">{nice(end.games)} games</text>
       </svg>
-      <figcaption><span><i className="k1" />Points ahead of random moves, now {end.vs_random.lead}</span><span><i className="k2" />Points ahead of its untrained self, now {end.vs_first.lead}</span></figcaption>
+      <figcaption><span><i className="k1" />Rating points gained since it was untrained: about {nice(end.level)}. Measured against itself, so not a chess.com rating.</span></figcaption>
     </figure>
   )
 }

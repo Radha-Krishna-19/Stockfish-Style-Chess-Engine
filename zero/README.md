@@ -25,9 +25,9 @@ Without the app (or double-click `train_zero.bat` on Windows):
 python -m zero.train --minutes 60
 ```
 
-A new version is saved and measured every 5 rounds and at the end of a session, and shows
-up on the Zero page by itself. Practice does not always help, so each new version plays 40
-games against the best one so far, and the app keeps using the better of the two.
+Every 10 rounds the new Zero plays 60 games against its best version so far. Only if it wins
+that match is it saved and used. If it is clearly worse twice running, training goes back to
+the best version. It learns only from games against itself; test games teach it nothing.
 
 The page can only start training on the computer that runs the server, because it uses most
 of the processor. The Docker image turns it off with `ZERO_TRAINING=0`.
@@ -35,14 +35,14 @@ of the processor. The Docker image turns it off with `ZERO_TRAINING=0`.
 ## How it learns
 
 1. **Play.** Zero plays 96 games against itself. Before each move the tree search looks
-   ahead 40 times, guided by the network, with random noise so it tries new ideas.
+   ahead 96 times, guided by the network, with random noise so it tries new ideas.
 2. **Remember.** For each position it stores what the search preferred and who won.
 3. **Train.** The policy learns to guess what the search would choose; the value learns to
    guess the winner. A better network makes the next search better, and so on.
 
 ## What is different from the real AlphaZero
 
-- A small fully connected network instead of a deep residual convolutional one, and 40
+- A small fully connected network instead of a deep residual convolutional one, and 96
   simulations a move in training instead of 800.
 - 160,000 training games instead of 44 million. They were played by the C program in about
   two hours on two cores; the Python trainer behind the button is much slower.
@@ -52,6 +52,7 @@ of the processor. The Docker image turns it off with `ZERO_TRAINING=0`.
 
 ## How strong is it?
 
-It wins every game against random moves. In a short match it won 5 of 5 against Stockfish
-limited to 1320, and scored 2 of 10 against Stockfish limited to 1700, which suggests about
-1450 on Stockfish's scale. That is a rough estimate from 15 games, not a rating.
+It wins every game against random moves. In a short match version 313 won 5 of 5 against
+Stockfish limited to 1320, and scored 2 of 10 against Stockfish limited to 1700, which
+suggests about 1450 on Stockfish's scale. That is a rough estimate from 15 games, not a
+rating. Version 380 then scored 61% in 600 games against version 313.

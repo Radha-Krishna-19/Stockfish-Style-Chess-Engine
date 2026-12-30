@@ -13,6 +13,9 @@ const END = { white: 'Checkmate. White wins', black: 'Checkmate. Black wins', dr
 const nice = (n) => n.toLocaleString('en-IN')
 const left = (ends) => { const m = Math.max(0, Math.ceil((ends * 1000 - Date.now()) / 60000)); return m > 90 ? `${Math.round(m / 60)} hours left` : m > 1 ? `${m} minutes left` : 'finishing soon' }
 
+// The result of the last test match, in words.
+const report = ({ gen, vs, vs_best: v, best, back }) => `Last test: version ${gen} against ${vs}, the best so far: ${v.win} won, ${v.draw} drawn, ${v.loss} lost. ${best ? 'It is better, so it takes over.' : back ? `Worse twice running, so training went back to ${vs}.` : `Not better yet, so ${vs} stays in use.`}`
+
 /** Start real training and watch the games Zero plays against itself while it learns. */
 export default function TrainZero({ tabs, onMeasured }) {
   const [t, setT] = useState(null)
@@ -37,16 +40,16 @@ export default function TrainZero({ tabs, onMeasured }) {
   const start = async () => { setError(''); setAsked('start'); try { await startTraining(minutes) } catch (e) { setError(e.message); setAsked(null) } }
   const stop = async () => { setAsked('stop'); try { await stopTraining() } catch (e) { setError(e.message); setAsked(null) } }
 
-  const { game, moves, fen, ply, ended, follow } = useFollowed(t, running)
+  const { game, moves, fen, ply, ended, value, follow } = useFollowed(t, running)
   const s = t?.status
   const round = s?.gen == null ? null : s.gen + 1
   const furthest = Math.max(0, ...(t?.games || []).map((g) => g.moves.length))
   const share = !t?.of ? 0 : phase === 'playing' ? Math.max(t.done / t.of, t.games.length ? furthest / 120 : 1) : 1
-  const say = !running ? null : phase === 'playing' ? `Playing round ${round} against itself` : phase === 'learning' ? `Learning from round ${round}` : phase === 'testing' ? 'Test games against random moves and its first self' : 'Waking up'
+  const say = !running ? null : phase === 'playing' ? (s.positions < s.needed ? 'Collecting games to learn from' : `Playing round ${round} against itself`) : phase === 'learning' ? `Learning from round ${round}` : phase === 'testing' ? `Test: new Zero against its best version, ${s.best}` : 'Waking up'
 
   return (
     <section className="stage">
-      <EvalBar cp={game ? game.value * 800 : 0} label={game ? `${Math.round((game.value + 1) * 50)}` : '0'} />
+      <EvalBar cp={value * 800} label={`${Math.round((value + 1) * 50)}`} />
       <div className="board-col">
         <div className="player"><span className="swatch black" /><b>Zero</b>{ended && <span>{END[game.end]}.</span>}</div>
         <Board id="zero-live" fen={fen} lastMove={moves[ply - 1]} />
@@ -60,6 +63,8 @@ export default function TrainZero({ tabs, onMeasured }) {
               <h1 className="side-title">{say}<span className="dots"><i /><i /><i /></span></h1>
               <div className="progress"><i style={{ transform: `scaleX(${share})` }} /></div>
               <p className="muted">{phase === 'playing' && t.of ? `${t.done} of ${t.of} games finished. ` : ''}{s.games != null && `${nice(s.games)} games learned from in total. `}{left(s.ends)}.</p>
+              {phase === 'playing' && s.positions < s.needed && <p className="small muted">{Math.round((s.positions / s.needed) * 100)}% collected before learning starts. A handful of games would teach it bad habits. What it collects is kept for next time.</p>}
+              {s.test && <p className="small">{report(s.test)}</p>}
               {s.last && <p className="small muted">Last round: {s.last.mate} checkmates, {s.last.draw} draws, {s.last.limit} stopped at the move limit.</p>}
             </div>
             {t.games.length > 0 && (
@@ -79,6 +84,7 @@ export default function TrainZero({ tabs, onMeasured }) {
             {phase === 'done' && <p className="hint">Training finished. {s.rounds} new {s.rounds === 1 ? 'round' : 'rounds'} learned.</p>}
             {phase === 'stopped' && s.rounds > 0 && <p className="hint">Stopped. {s.rounds} finished {s.rounds === 1 ? 'round is' : 'rounds are'} saved, and the next training carries on from there.</p>}
             {phase === 'failed' && <p className="error">Training stopped because of a problem. The details are in zero/state/train.log.</p>}
+            {s?.test && <p>{report(s.test)}</p>}
             {t.allowed ? (
               <>
                 <div><span className="label" id="t-len">Train for</span>
@@ -140,7 +146,10 @@ function useFollowed(t, running) {
   }, [ended, lost, id])
 
   const at = Math.min(ply, known)
-  return { game: game && { ...game, sans: line.sans.slice(0, at) }, moves: game?.moves || [], fen: line.fens[at], ply: at, ended, follow: (g) => { const x = pool.current.find((y) => y.id === g); if (x) begin(x) } }
+  // the network's opinion of the position on the board now, not of where the game has got to
+  const values = game?.values || []
+  const value = ended && game.end !== 'limit' ? { white: 1, black: -1, draw: 0 }[game.end] : values[Math.min(at, values.length - 1)] ?? 0
+  return { value, game: game && { ...game, sans: line.sans.slice(0, at) }, moves: game?.moves || [], fen: line.fens[at], ply: at, ended, follow: (g) => { const x = pool.current.find((y) => y.id === g); if (x) begin(x) } }
 }
 
 function Mini({ g, on, onPick }) {

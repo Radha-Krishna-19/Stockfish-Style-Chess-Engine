@@ -2,79 +2,60 @@
  {
   "gen": 0,
   "games": 0,
-  "vs_random": {
-   "win": 0,
-   "draw": 17,
-   "loss": 3,
-   "lead": -2.5
-  },
   "best": true
  },
  {
   "gen": 20,
   "games": 10240,
-  "vs_random": {
-   "win": 20,
-   "draw": 0,
-   "loss": 0,
-   "lead": 40.0
-  },
-  "vs_first": {
-   "win": 20,
-   "draw": 0,
-   "loss": 0,
-   "lead": 40.5
+  "vs": 0,
+  "vs_best": {
+   "win": 377,
+   "draw": 21,
+   "loss": 2
   },
   "best": true
  },
  {
   "gen": 60,
   "games": 30720,
-  "vs_random": {
-   "win": 20,
-   "draw": 0,
-   "loss": 0,
-   "lead": 46.5
-  },
-  "vs_first": {
-   "win": 19,
-   "draw": 1,
-   "loss": 0,
-   "lead": 43.9
+  "vs": 20,
+  "vs_best": {
+   "win": 385,
+   "draw": 9,
+   "loss": 6
   },
   "best": true
  },
  {
   "gen": 140,
   "games": 71680,
-  "vs_random": {
-   "win": 20,
-   "draw": 0,
-   "loss": 0,
-   "lead": 44.1
-  },
-  "vs_first": {
-   "win": 20,
-   "draw": 0,
-   "loss": 0,
-   "lead": 47.9
+  "vs": 60,
+  "vs_best": {
+   "win": 334,
+   "draw": 33,
+   "loss": 33
   },
   "best": true
  },
  {
   "gen": 313,
   "games": 160256,
-  "vs_random": {
-   "win": 20,
-   "draw": 0,
-   "loss": 0,
-   "lead": 39.8
+  "vs": 140,
+  "vs_best": {
+   "win": 260,
+   "draw": 44,
+   "loss": 96
   },
-  "vs_first": {
-   "win": 19,
-   "draw": 1,
-   "loss": 0,
-   "lead": 40.5
+  "best": true
+ },
+ {
+  "gen": 380,
+  "games": 166688,
+  "vs": 313,
+  "vs_best": {
+   "win": 322,
+   "draw": 87,
+   "loss": 191
   },
   "best": true
  }

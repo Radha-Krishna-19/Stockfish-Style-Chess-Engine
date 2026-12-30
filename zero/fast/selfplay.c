@@ -6,6 +6,7 @@
  *   gcc -O3 -march=native -ffast-math -pthread zero/fast/selfplay.c -o selfplay -lm
  *   ./selfplay perft                      check the move generator
  *   ./selfplay train DIR MINUTES THREADS  train; continues from DIR/state.bin if present
+ *   ./selfplay match A.bin B.bin GAMES SIMS THREADS   which network is stronger?
  *
  * It learns only from its own games. As in train.py, a game that reaches the move limit is
  * scored by material, for at most half the value of a mate.
@@ -297,6 +298,29 @@ static void *worker(void *arg) {
     free(t); free(g); return 0;
 }
 
+/* Two networks play each other, no noise, a little variety in the first eight plies. */
+typedef struct { const Net *n[2]; Rng r; int games, sims, win, draw, loss; } Match;
+static void *versus(void *arg) {
+    Match *q = arg; Tree *t = malloc(sizeof *t);
+    for (int k = 0; k < q->games; k++) {
+        Board b; start(&b); t->nh = 0; int res = 0, first = k & 1;          /* first: who is White */
+        for (int ply = 0; ply < 240; ply++) {
+            const Net *w = q->n[(ply & 1) ^ first];
+            t->nn = 1; t->ne = 0; t->node[0] = (Node){0}; expand(w, t, 0, &b);
+            Node *nd = &t->node[0]; Edge *e = &t->edge[nd->first];
+            if (nd->end) { if (nd->end == 2) res = ((ply & 1) ^ first) ? 1 : -1; break; }
+            int rep = 0; for (int i = t->nh - 1; i >= 0; i--) rep += t->hist[i] == b.hash;
+            if (rep >= 2 || b.half >= 100 || bare(&b)) break;
+            simulate(w, t, &b, q->sims);
+            int c = 0; for (int i = 1; i < nd->n; i++) if (e[i].n > e[c].n) c = i;
+            if (ply < 8) { int tot = 0; for (int i = 0; i < nd->n; i++) tot += e[i].n; float u = uni(&q->r) * tot; c = 0; while (c < nd->n - 1 && (u -= e[c].n) > 0) c++; }
+            t->hist[t->nh++] = b.hash; play(&b, e[c].m);
+        }
+        if (res > 0) q->win++; else if (res < 0) q->loss++; else q->draw++;
+    }
+    free(t); return 0;
+}
+
 /* -------------------------------------------------------------- training */
 typedef struct { const Net *w; Net *g; const Sample *buf; int nbuf, count; Rng r; double lp, lv; } Grad;
 static void *grad(void *arg) {
@@ -342,6 +366,14 @@ int main(int c, char **v) {
             {"r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1", 4, 422333},
             {"rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8", 4, 2103487}};
         for (int i = 0; i < 5; i++) { Board b; from_fen(&b, T[i].f); uint64_t n = perft(&b, T[i].d); printf("%s %llu\n", n == T[i].n ? "ok " : "BAD", (unsigned long long)n); }
+        return 0;
+    }
+    if (c > 6 && !strcmp(v[1], "match")) {
+        Net *n = malloc(2 * sizeof *n); int T = atoi(v[6]), W = 0, D = 0, L = 0; Match M[16]; pthread_t th[16];
+        for (int i = 0; i < 2; i++) { FILE *f = fopen(v[2 + i], "rb"); if (!f || fread(&n[i], sizeof *n, 1, f) != 1) { perror(v[2 + i]); return 1; } fclose(f); }
+        for (int i = 0; i < T; i++) { M[i] = (Match){{&n[0], &n[1]}, {time(0) * 31 + i * 7919}, atoi(v[4]) / T, atoi(v[5]), 0, 0, 0}; pthread_create(&th[i], 0, versus, &M[i]); }
+        for (int i = 0; i < T; i++) { pthread_join(th[i], 0); W += M[i].win; D += M[i].draw; L += M[i].loss; }
+        printf("first network: won %d, drew %d, lost %d (%.1f%%)\n", W, D, L, 100.0 * (W + D / 2.0) / (W + D + L));
         return 0;
     }
     if (c < 5) { fprintf(stderr, "usage: selfplay perft | selfplay train DIR MINUTES THREADS\n"); return 1; }

@@ -102,6 +102,15 @@ class Net:
             self.p[k] -= (lr * mh / (np.sqrt(vh) + 1e-8)).astype(np.float32)
         return float(loss_p), float(loss_v)
 
+    def copy(self):
+        """The same weights, with no training history."""
+        net = Net.__new__(Net)
+        net.p = {k: v.copy() for k, v in self.p.items()}
+        net.m = {k: np.zeros_like(v) for k, v in net.p.items()}
+        net.v = {k: np.zeros_like(v) for k, v in net.p.items()}
+        net.t = 0
+        return net
+
     def save(self, path, full=False):
         """Weights in half precision (small files); `full` also keeps the training state."""
         if full:

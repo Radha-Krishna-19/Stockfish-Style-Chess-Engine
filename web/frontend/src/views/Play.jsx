@@ -17,7 +17,7 @@ const COACH = [
   ['quiet', 'Quiet', 'Reviews every move and gives hints when you ask. Never interrupts.'],
   ['off', 'Off', 'A serious game. No reviews, no hints, no evaluation.'],
 ]
-const ZERO = { id: 'zero', name: 'Zero', blurb: 'Taught itself, from the rules alone, by playing itself 160,000 times.' }
+const ZERO = { id: 'zero', name: 'Zero', blurb: 'Taught itself, from the rules alone, by playing itself more than 160,000 times.' }
 const fmt = (s) => { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}` }
 const cap = (s) => s[0].toUpperCase() + s.slice(1)
 const other = (side) => (side === 'white' ? 'black' : 'white')

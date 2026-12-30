@@ -91,5 +91,18 @@ def test_watchers_see_the_games_and_can_stop_them(tmp_path, monkeypatch):
     for uci in seen["finished"][0]["moves"]:                    # the moves shown are the real game
         board.make_move(next(m for m in generate_legal_moves(board) if m.uci() == uci))
     assert board.to_fen() == seen["finished"][0]["fen"]
+    assert len(seen["finished"][0]["values"]) == len(seen["finished"][0]["moves"])     # the bar follows each move
     (tmp_path / "stop").write_text("")
     assert t.self_play((path, 2, 4, 1, (0, 8))) is None
+
+
+def test_the_average_network_follows_the_one_that_learns():
+    net = Net(h1=16, h2=8)
+    avg, before = net.copy(), net.copy()
+    b = Board()
+    moves = np.array([move_index(b, m) for m in generate_legal_moves(b)])
+    pi = np.zeros(len(moves), np.float32)
+    pi[3] = 1
+    train(net, [(np.array(encode(b)), moves, pi, 1.0)], 20, random.Random(0), batch=8, lr=1e-2, average=avg)
+    far, near = (sum(np.abs(n.p[k] - before.p[k]).sum() for k in n.p) for n in (net, avg))
+    assert 0 < near < far / 10
