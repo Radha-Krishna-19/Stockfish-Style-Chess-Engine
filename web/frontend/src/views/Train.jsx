@@ -12,6 +12,7 @@ import { markSolved, useStored } from '../lib/store'
 const CLASSICS = [[18, 'Black has just hit the bishop with ...b5. Morphy did not retreat.'], [24, 'Every black piece is tied up. Break the defence of d7.'], [30, 'Mate in two. It costs the most expensive piece you have.']]
   .map(([p, why]) => ({ id: `opera-${p}`, fen: OPERA.fens[p], best: OPERA.uci[p], bestSan: OPERA.san[p], prompt: why, why: `${OPERA.san[p]} is what Morphy played against the Duke of Brunswick and Count Isouard.`, label: 'classic' }))
 
+const NONE = []
 export default function Train({ onPlay }) {
   const [mistakes] = useStored('mistakes', [])
   const [done, setDone] = useStored('classics', [])
@@ -72,8 +73,8 @@ function Puzzle({ p, tabs, index, total, done, onSolved, onNext }) {
     <section className="stage">
       <span className="evalbar-gap" />
       <div className="board-col">
-        <Board id="train" fen={after ? after.fen : p.fen} orientation={side} legal={live && pos ? pos.legal : []} turn={live ? side : null} lastMove={played} inCheck={Boolean(after?.in_check)}
-          canMove={(c) => live && c === side[0]} onMove={tryMove} marks={hint && live ? { [p.best.slice(0, 2)]: { boxShadow: 'inset 0 0 0 4px #2f7d4f' } } : undefined}
+        <Board id="train" fen={after ? after.fen : p.fen} orientation={side} legal={live && pos ? pos.legal : NONE} turn={live ? side : null} lastMove={played} inCheck={Boolean(after?.in_check)}
+          canMove={(c) => live && c === side[0]} onMove={tryMove} marks={hint && live ? { [p.best.slice(0, 2)]: true } : undefined}
           badges={state === 'right' || state === 'shown' ? [{ key: 'ok', square: p.best.slice(2, 4), label: p.label === 'classic' || p.label === 'sacrifice' ? 'brilliant' : 'best' }] : []} />
       </div>
       <aside className="side">

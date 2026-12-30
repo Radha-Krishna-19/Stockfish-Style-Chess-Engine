@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseInfo } from './engine'
 import { applyUci, START_FEN } from './game'
-import { find, pause } from './opponents'
+import { find, pause, weigh } from './opponents'
 import { peopleSay } from './coach'
 
 describe('parseInfo', () => {
@@ -41,4 +41,12 @@ describe('peopleSay', () => {
     expect(peopleSay({ ...row, people: { rating: 1500, played: 0.02, best: 0.001 } })).toMatch(/fewer than 1%/)
     expect(peopleSay({ ...row, label: 'best', best: 'a', people: { rating: 1500, played: 0.6, best: 0.6 } })).toBeNull()
   })
+})
+describe('weigh', () => {
+  const considered = [['a', 0.6], ['b', 0.4]], lines = [{ uci: 'b', score: 50 }, { uci: 'a', score: -450 }]
+  it('drops the popular blunder for a careful player and keeps it for a careless one', () => {
+    expect(weigh(considered, lines, 60, 0.05)).toBe('b')
+    expect(weigh(considered, lines, 5000, 0.05)).toBe('a')
+  })
+  it('always returns one of the considered moves', () => { for (const r of [0, 0.5, 0.999999]) expect(['a', 'b']).toContain(weigh(considered, lines, 300, r)) })
 })

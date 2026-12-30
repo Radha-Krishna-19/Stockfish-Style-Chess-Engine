@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { useStored } from '../lib/store'
 import { setSound, sound, soundOn } from '../lib/sound'
-import { BOARDS, PIECES } from '../lib/theme'
+import { BOARDS, PIECES, pieceSrc } from '../lib/theme'
+import { useLook } from './Board'
 import Icon from './Icon'
 
 export default function Settings() {
   const [open, setOpen] = useState(false)
-  const [look, setLook] = useStored('look', { board: 'walnut', pieces: 'classic' })
+  const [look, setLook] = useLook()
   const [snd, setSnd] = useState(soundOn())
   const box = useRef(null)
   useEffect(() => {
@@ -25,7 +25,7 @@ export default function Settings() {
             <button key={k} aria-pressed={look.board === k} onClick={() => setLook({ ...look, board: k })}><i style={{ background: `conic-gradient(${b.dark} 25%, ${b.light} 0 50%, ${b.dark} 0 75%, ${b.light} 0)` }} />{b.name}</button>))}</div>
           <span className="label">Pieces</span>
           <div className="swatches">{Object.entries(PIECES).map(([k, p]) => (
-            <button key={k} aria-pressed={look.pieces === k} onClick={() => setLook({ ...look, pieces: k })}><i style={{ background: `linear-gradient(135deg, ${p.w} 50%, ${p.b} 50%)` }} />{p.name}</button>))}</div>
+            <button key={k} aria-pressed={look.pieces === k} onClick={() => setLook({ ...look, pieces: k })}><img src={pieceSrc(k, 'wN')} alt="" />{p.name}</button>))}</div>
           <button className="sound" aria-pressed={snd} onClick={() => { setSound(!snd); setSnd(!snd); sound('move') }}><Icon name={snd ? 'sound' : 'mute'} />Sound {snd ? 'on' : 'off'}</button>
         </div>
       )}

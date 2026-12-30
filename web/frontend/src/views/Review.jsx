@@ -81,7 +81,7 @@ function Reviewed({ game, onClose }) {
         <EvalBar cp={evals[ply] ?? evals[evals.length - 1]} label={formatScore(evals[ply] ?? evals[evals.length - 1])} />
         <div className="board-col">
           <Board id="review" fen={pos ? pos.fens[ply] : undefined} lastMove={moves[ply - 1]}
-            arrows={showArrow ? [{ startSquare: row.best.slice(0, 2), endSquare: row.best.slice(2, 4), color: 'rgba(47,125,79,.9)' }] : []}
+            arrows={showArrow ? [{ startSquare: row.best.slice(0, 2), endSquare: row.best.slice(2, 4), kind: 'green' }] : []}
             badges={row ? [{ key: ply, square: row.uci.slice(2, 4), label: row.label }] : []} />
           <div className="stepper">
             <button onClick={() => setPly(0)} aria-label="Start"><Icon name="first" /></button>

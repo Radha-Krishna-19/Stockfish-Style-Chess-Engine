@@ -7,6 +7,7 @@ import { think as search } from '../lib/coach'
 import { formatScore, resultText, START_FEN } from '../lib/game'
 import { useStored } from '../lib/store'
 
+const NONE = []
 export default function Analyse() {
   const [s, setS] = useStored('analysis', { root: START_FEN, moves: [], cursor: 0 })
   const { root, moves, cursor } = s
@@ -45,14 +46,14 @@ export default function Analyse() {
   const play = (uci) => setS({ root, moves: [...moves.slice(0, cursor), uci], cursor: cursor + 1 })
   const reset = (fen) => setS({ root: fen, moves: [], cursor: 0 })
   const load = async () => { try { await positionOf({ fen: fenInput.trim() }); reset(fenInput.trim()); setFenInput('') } catch (e) { setError(e.message) } }
-  const arrows = an?.pv?.length ? an.pv.slice(0, 2).map((u, i) => ({ startSquare: u.slice(0, 2), endSquare: u.slice(2, 4), color: i ? 'rgba(212,168,87,.6)' : 'rgba(47,125,79,.9)' })) : []
+  const arrows = an?.pv?.length ? an.pv.slice(0, 2).map((u, i) => ({ startSquare: u.slice(0, 2), endSquare: u.slice(2, 4), kind: i ? 'yellow' : 'green' })) : []
   const result = here?.result
 
   return (
     <section className="stage">
       <EvalBar cp={an?.score_cp ?? null} orientation={flip ? 'black' : 'white'} label={an ? formatScore(an.score_cp) : '…'} />
       <div className="board-col">
-        <Board id="analyse" fen={here ? here.fen : root} orientation={flip ? 'black' : 'white'} legal={here ? here.legal : []} turn={here?.turn}
+        <Board id="analyse" fen={here ? here.fen : root} orientation={flip ? 'black' : 'white'} legal={here ? here.legal : NONE} turn={here?.turn}
           inCheck={here?.in_check} lastMove={moves[cursor - 1]} arrows={arrows} canMove={(c) => Boolean(here) && !result && c === here.turn[0]} onMove={play} />
         <div className="stepper">
           <button onClick={() => step(0)} aria-label="Start"><Icon name="first" /></button>

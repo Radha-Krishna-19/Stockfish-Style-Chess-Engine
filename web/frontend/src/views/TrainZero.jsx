@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { Chessboard } from 'react-chessboard'
-import Board, { EvalBar } from '../components/Board'
+import Board, { EvalBar, MiniBoard } from '../components/Board'
 import Icon from '../components/Icon'
 import Moves from '../components/Moves'
 import { positionOf, startTraining, stopTraining, trainingState } from '../lib/api'
 import { START_FEN } from '../lib/game'
 import { useStored } from '../lib/store'
-import { BOARDS, pieceSet } from '../lib/theme'
 
 const LENGTHS = [[10, '10 min'], [30, '30 min'], [60, '1 hour'], [480, 'Overnight']]
 const END = { white: 'Checkmate. White wins', black: 'Checkmate. Black wins', draw: 'Drawn', limit: 'Stopped at the move limit' }
@@ -72,7 +70,7 @@ export default function TrainZero({ tabs, onMeasured }) {
                 {t.games.map((g) => <Mini key={g.id} g={g} on={g.id === game?.id} onPick={() => follow(g.id)} />)}
               </div>
             )}
-            <Moves sans={game?.sans || []} ply={ply} onPick={() => {}} compact empty="The first moves are on their way." />
+            <Moves sans={game?.sans || []} ply={ply} onPick={() => {}} empty="The first moves are on their way." />
             <div className="row"><button className="danger" disabled={asked === 'stop'} onClick={stop}>{asked === 'stop' ? 'Stopping…' : 'Stop training'}</button><span className="muted small">You can leave this page. It keeps learning while the app is open.</span></div>
           </>
         ) : (
@@ -153,14 +151,9 @@ function useFollowed(t, running) {
 }
 
 function Mini({ g, on, onPick }) {
-  const [look] = useStored('look', { board: 'walnut', pieces: 'classic' })
-  const wood = BOARDS[look.board] || BOARDS.walnut
-  const last = g.moves.at(-1)
-  const glow = last ? { [last.slice(2, 4)]: { background: 'rgba(214,186,96,.6)' } } : {}
-  const name = Number(g.id.split('-')[2]) + 1
   return (
-    <button className="mini-board" aria-pressed={on} onClick={onPick} aria-label={`Watch game ${name}, move ${Math.ceil(g.moves.length / 2)}`}>
-      <span inert><Chessboard options={{ id: `m${g.id}`, position: g.fen, pieces: pieceSet(look.pieces), allowDragging: false, allowDrawingArrows: false, showNotation: false, showAnimations: false, squareStyles: glow, darkSquareStyle: { backgroundColor: wood.dark }, lightSquareStyle: { backgroundColor: wood.light } }} /></span>
+    <button className="mini-board" aria-pressed={on} onClick={onPick} aria-label={`Watch game ${Number(g.id.split('-')[2]) + 1}, move ${Math.ceil(g.moves.length / 2)}`}>
+      <MiniBoard fen={g.fen} lastMove={g.moves.at(-1)} />
     </button>
   )
 }

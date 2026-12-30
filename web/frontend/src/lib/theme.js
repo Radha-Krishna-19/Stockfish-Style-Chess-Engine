@@ -1,23 +1,10 @@
-import { defaultPieces } from 'react-chessboard'
-
+// Boards are drawn in CSS. The pieces are open-licensed sets from Lichess (see README).
 export const BOARDS = {
-  walnut: { name: 'Walnut', light: '#efe4cc', dark: '#a47b55' },
-  baize: { name: 'Baize', light: '#ece9d2', dark: '#5f7f56' },
-  slate: { name: 'Slate', light: '#dfe3e6', dark: '#6f8494' },
-  rosewood: { name: 'Rosewood', light: '#f0dcc6', dark: '#94504a' },
+  green: { name: 'Green', light: '#ebecd3', dark: '#6f9455' },
+  walnut: { name: 'Walnut', light: '#efdcbb', dark: '#b28762' },
+  blue: { name: 'Blue', light: '#e6ebef', dark: '#7795b2' },
+  grey: { name: 'Grey', light: '#dcdcda', dark: '#8a8d90' },
 }
-
-// The same shapes in different woods. `w`/`b` are the fills of the two armies.
-export const PIECES = {
-  classic: { name: 'Classic', w: '#ffffff', b: '#000000' },
-  boxwood: { name: 'Boxwood', w: '#f7dfae', b: '#3a2417' },
-  ember: { name: 'Ember', w: '#fff4e2', b: '#7a1f18' },
-}
-
-const made = {}
-export function pieceSet(id) {
-  const t = PIECES[id] || PIECES.classic
-  if (id === 'classic' || !PIECES[id]) return defaultPieces
-  made[id] ||= Object.fromEntries(Object.entries(defaultPieces).map(([k, draw]) => [k, (p) => draw({ ...p, fill: k[0] === 'w' ? t.w : t.b })]))
-  return made[id]
-}
+export const PIECES = { merida: { name: 'Merida' }, cburnett: { name: 'Cburnett' }, mpchess: { name: 'Modern' } }
+export const LOOK = { board: 'green', pieces: 'merida' }
+export const pieceSrc = (set, p) => `/pieces/${PIECES[set] ? set : LOOK.pieces}/${p}.svg`

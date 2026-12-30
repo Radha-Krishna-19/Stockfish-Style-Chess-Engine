@@ -57,9 +57,18 @@ def test_games_differ():
     assert len({maia.choose(1500, boards("e2e4"), rng)[0] for _ in range(40)}) > 3
 
 
+def test_opponents_avoid_shuffling_into_a_draw():
+    shuffle = "g1f3 g8f6 f3g1 f6g8 g1f3 g8f6 f3g1"
+    b = boards(shuffle)
+    p = maia.predict(1500, b)
+    q = maia.reluctant(p, b)
+    assert q["f6g8"] < p["f6g8"] and abs(sum(q.values()) - 1) < 1e-9
+
+
 def test_move_endpoint():
     r = client.post("/api/maia/move", json={"moves": ["e2e4"], "rating": 1100}).json()
     assert r["move"] in {m.uci() for m in generate_legal_moves(boards("e2e4")[-1])} and 0 <= r["doubt"] <= 1
+    assert r["move"] in [u for u, _ in r["considered"]] or len(r["considered"]) == 8
     assert client.post("/api/maia/move", json={"rating": 1150}).status_code == 400
     mate = ["f2f3", "e7e5", "g2g4", "d8h4"]
     assert client.post("/api/maia/move", json={"moves": mate}).status_code == 409

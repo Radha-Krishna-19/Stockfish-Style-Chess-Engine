@@ -189,11 +189,25 @@ def predict(rating, history, from_start=True):
 
 
 
+def reluctant(p, history, factor=0.12):
+    """The same prediction with moves back to an earlier position made rarer. The network sees
+    one position at a time, so left alone it shuffles into draws that nobody wanted."""
+    board, seen = history[-1], {b.hash for b in history}
+    out = {}
+    for m in generate_legal_moves(board):
+        after = board.copy()
+        after.make_move(m)
+        u = m.uci()
+        out[u] = p[u] * (factor if after.hash in seen else 1)
+    total = sum(out.values()) or 1
+    return dict(sorted(((u, v / total) for u, v in out.items()), key=lambda t: -t[1]))
+
+
 def choose(rating, history, rng, from_start=True, loose=1.0):
     """A move as that person might play it: drawn from the prediction rather than always the
     favourite, which is what makes games differ. Moves under 2% are left out, so rare
     slips of the mouse are not copied. `loose` above 1 plays more erratically."""
-    p = predict(rating, history, from_start)
+    p = reluctant(predict(rating, history, from_start), history)
     floor = 0.02 if loose <= 1 else 0.004
     keep = {u: v for u, v in p.items() if v >= floor} or dict(list(p.items())[:1])
     weights = [v ** (1 / loose) for v in keep.values()]

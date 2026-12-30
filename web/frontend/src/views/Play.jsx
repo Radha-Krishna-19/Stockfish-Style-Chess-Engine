@@ -15,6 +15,7 @@ import Setup, { CLOCKS } from './Setup'
 
 const cap = (s) => s[0].toUpperCase() + s.slice(1)
 const other = (side) => (side === 'white' ? 'black' : 'white')
+const NONE = []
 const sleep = (ms) => new Promise((ok) => { setTimeout(ok, ms) })
 
 export default function Play({ onReview }) {
@@ -72,7 +73,7 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
       setError(''); setLook(null); setDraw(null); setView(null); setStep(0); setThreatOpen(false); setChanged(false); setWarn(null); bestRef.current = null
       const p = await positionOf({ moves: cur.moves }, signal)
       setPos(p)
-      if (heard.current < count) { const san = p.san[count - 1]; sound(p.result ? 'end' : san.includes('+') ? 'check' : san.includes('x') ? 'capture' : 'move') }
+      if (heard.current < count) { const san = p.san[count - 1]; sound(p.result ? (!p.winner ? 'draw' : p.winner === human ? 'victory' : 'defeat') : san.includes('+') ? 'check' : san.includes('x') ? 'capture' : 'move') }
       heard.current = count
       const here = p.fens[count], byYou = count > 0 && (count % 2 === 1) === (human === 'white'), done = Boolean(p.result || cur.ended)
       const sign = p.turn === 'white' ? 1 : -1
@@ -206,11 +207,11 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
       badges.push({ key: `${i}${r.uci}`, square: r.uci.slice(2, 4), label: r.label })
     }
   }
-  const arrow = (uci, color) => ({ startSquare: uci.slice(0, 2), endSquare: uci.slice(2, 4), color })
-  const arrows = [], marks = {}
-  if (draw?.move) arrows.push(arrow(draw.move, 'rgba(47,125,79,.9)'))
-  if (draw?.threat) arrows.push(arrow(draw.threat, 'rgba(179,38,30,.85)'))
-  if (draw?.square) marks[draw.square] = { boxShadow: 'inset 0 0 0 4px #2f7d4f' }
+  const arrow = (uci, kind) => ({ startSquare: uci.slice(0, 2), endSquare: uci.slice(2, 4), kind })
+  const arrows = []
+  if (draw?.move) arrows.push(arrow(draw.move, 'green'))
+  if (draw?.threat) arrows.push(arrow(draw.threat, 'red'))
+  const marks = useMemo(() => (draw?.square ? { [draw.square]: true } : undefined), [draw?.square])
   const score = !coached ? null : live && bar && !over ? bar.cp : row ? row.score_after : (rows.slice(0, ply).filter(Boolean).pop()?.score_after ?? 20)
   const faced = g.opening && n ? metAt(g.opening, pos?.fens[n - 1] || START_FEN) : {}
   const others = (g.options?.[n - 1] || []).filter((o) => o.uci !== g.moves[n - 1]).slice(0, 5).map((o) => ({ ...o, met: Boolean(faced[o.uci]) }))
@@ -228,7 +229,7 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
 
   const person = (side) => (
     <Player side={side} name={side === human ? 'You' : bot.name} rating={side === human ? null : bot.rating} lost={lost.lost[other(side)]} lead={side === 'white' ? lost.lead : -lost.lead}
-      time={clock[2] ? time[side] : null} active={fresh && pos.turn === side && !over} thinking={thinking && side !== human} />
+      time={clock[2] ? time[side] : null} active={fresh && pos.turn === side && !over} thinking={thinking && side !== human} face={side === human ? 'K' : bot.face} />
   )
   const ended = over && live && fresh
   const talk = error ? <p className="error">{error}</p>
@@ -258,8 +259,8 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
 
   const actions = error ? <button className="hint-btn" onClick={() => setResume((r) => r + 1)}>Try again</button>
     : asking ? <><button className="danger" onClick={asking === 'resign' ? resign : onNew}>{asking === 'resign' ? 'Resign' : 'Leave'}</button><button onClick={() => setAsking(null)}>Keep playing</button></>
-      : warn && live ? <><button className="hint-btn" onClick={back} autoFocus>Take it back</button><button onClick={playOn}>Play it anyway</button></>
-        : ended ? <><button className="hint-btn" disabled={n < 2} onClick={() => onReview({ moves: g.moves, reviews: g.reviews })}>Review</button><button onClick={onAgain}>{g.opening ? 'Another variation' : 'Rematch'}</button><button onClick={onNew}>New game</button></>
+      : warn && live ? <><button className="go" onClick={back} autoFocus>Take it back</button><button onClick={playOn}>Play it anyway</button></>
+        : ended ? <><button className="go" disabled={n < 2} onClick={() => onReview({ moves: g.moves, reviews: g.reviews })}>Review</button><button onClick={onAgain}>{g.opening ? 'Another variation' : 'Rematch'}</button><button onClick={onNew}>New game</button></>
           : !live ? <button className="hint-btn" onClick={() => go(n)}>Back to the game</button>
             : (
               <>
@@ -275,7 +276,7 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
       {coached ? <EvalBar cp={score} orientation={orientation} label={formatScore(score)} /> : <span className="evalbar-gap" />}
       <div className="board-col">
         {person(other(orientation))}
-        <Board id="play" fen={fen} orientation={orientation} legal={myTurn ? pos.legal : []} turn={fen.split(' ')[1] === 'b' ? 'black' : 'white'} inCheck={Boolean(pos?.san[ply - 1]?.match(/[+#]/))}
+        <Board id="play" fen={fen} orientation={orientation} legal={myTurn ? pos.legal : NONE} turn={fen.split(' ')[1] === 'b' ? 'black' : 'white'} inCheck={Boolean(pos?.san[ply - 1]?.match(/[+#]/))}
           lastMove={g.moves[ply - 1]} canMove={(c) => myTurn && c === human[0]} onMove={(uci) => { setLook(null); setDraw(null); push(uci) }}
           arrows={arrows} marks={marks} badges={badges} premoveFor={canPremove ? human : null} premove={live ? premove : null} onPremove={setPremove} />
         {person(orientation)}
@@ -286,8 +287,12 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
           {learned?.known > 0 && <span className="muted small">Replies met <b>{learned.met}</b> of {learned.known}</span>}
           {!learned && accuracy !== null && rows.filter(Boolean).length >= 6 && <span className="muted small"><b>{accuracy.toFixed(0)}%</b> accuracy</span>}
         </header>
-        <div className="coach" aria-live="polite">{talk}</div>
-        {look && myTurn && g.coach === 'full' && <AttackMeter attack={look.attack} foe={other(human)} />}
+        <div className="coach">
+          <span className="coach-face" aria-hidden="true"><img src="/pieces/merida/wN.svg" alt="" /></span>
+          <div className="bubble" aria-live="polite">{talk}
+            {look && myTurn && g.coach === 'full' && step === 0 && !threatOpen && look.attack.attackers.length > 1 && <AttackMeter attack={look.attack} foe={other(human)} />}
+          </div>
+        </div>
         <Moves sans={(pos?.san || []).slice(0, n)} reviews={rows} ply={ply} onPick={go} empty="Your moves will be written here." />
         <div className="actions">{actions}</div>
         <div className="toolbar">

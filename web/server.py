@@ -454,13 +454,16 @@ def maia_move(req: MaiaRequest):
         raise HTTPException(409, "The game is already over.")
     move, options = _lesson_reply(req, board, trail) if req.opening else (None, [])
     uci, p = maia.choose(req.rating, boards, random, req.fen == START_FEN, req.loose)
+    # the moves such a person would consider; the page may strike out the blunders among them.
+    # Empty when an opening lesson has already decided the move.
+    considered = [] if move else ([[u, round(v, 4)] for u, v in p.items() if v >= 0.02][:8] or [[uci, 1.0]])
     if move is None:
         move = next(m for m in generate_legal_moves(board) if m.uci() == uci)
     SEARCHES.labels(f"maia-{req.rating}").inc()
     # 0 = everybody plays this, 1 = no idea: the page lets the opponent think accordingly
     doubt = -sum(v * math.log(v) for v in p.values() if v > 0) / math.log(12)
     return {"move": move.uci(), "move_san": to_san(board, move, generate_legal_moves(board)),
-            "doubt": round(min(1.0, doubt), 3), "options": options}
+            "doubt": round(min(1.0, doubt), 3), "options": options, "considered": considered}
 
 
 # --------------------------------------------------------------------- Zero

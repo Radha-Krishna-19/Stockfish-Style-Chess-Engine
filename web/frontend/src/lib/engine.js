@@ -50,7 +50,7 @@ export class Stockfish {
     return mine
   }
 
-  async run({ fen, moves = [], ms = 300, lines = 1, options = {}, signal, onInfo, onCut }) {
+  async run({ fen, moves = [], ms = 300, lines = 1, options = {}, nodes: limit, only, signal, onInfo, onCut }) {
     await this.boot()
     if (signal?.aborted) throw aborted()
     return new Promise((ok, no) => {
@@ -74,7 +74,7 @@ export class Stockfish {
       this.set('MultiPV', lines)
       for (const [k, v] of Object.entries(options)) this.set(k, v)
       this.say(`position ${fen ? `fen ${fen}` : 'startpos'}${moves.length ? ` moves ${moves.join(' ')}` : ''}`)
-      this.say(`go movetime ${Math.round(ms)}`)
+      this.say(`go ${limit ? `nodes ${limit}` : `movetime ${Math.round(ms)}`}${only ? ` searchmoves ${only.join(' ')}` : ''}`)
     })
   }
 }

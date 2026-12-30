@@ -33,14 +33,14 @@ are ready about a second after the reply.
 
 **What is mine and what is not.** The rules, the Python engine, the bots, the coach's words, the
 opening lessons, Zero and the whole interface are my own code. Two open-source engines do what a
-Python engine cannot: [Maia](maia/README.md) plays like a human of a chosen rating (I wrote the
+Python engine cannot: [Maia](maia/README.md) suggests the moves a human would consider (I wrote the
 numpy code that runs its networks), and [Stockfish](https://github.com/official-stockfish/Stockfish),
 compiled to WebAssembly by [stockfish.js](https://github.com/nmrugg/stockfish.js), does the coach's
-calculating inside your browser.
+calculating inside your browser and keeps the stronger opponents from blundering.
 
 | Page | What it does |
 |---|---|
-| **Play** | Twelve human-like opponents from 600 to 1900, Stockfish from 2200 to full strength, my own five bots, and Zero. They take their time over hard moves and answer obvious ones at once (or always fast, if you prefer). A coach reviews every move as you play, asks what you see, gives hints in steps and stops you before a blunder. Clocks, premoves, take-backs. |
+| **Play** | Human-like opponents from 600 to 2300 on one slider, Stockfish from 2500 to full strength, my own five bots, and Zero. They take their time over hard moves and answer obvious ones at once (or always fast, if you prefer). A coach reviews every move as you play, asks what you see, gives hints in steps and stops you before a blunder. Clocks, premoves, take-backs. |
 | **Learn an opening** | Choose from 3,160 named openings, as White or Black, against any bot or Zero. The coach asks for the next move of the line, accepts other move orders into the same position, and shows what else the opponent could have played. |
 | **Puzzles** | Your own blunders and missed sacrifices come back as puzzles, plus three sacrifices from Morphy's Opera Game. |
 | **Review** | Any finished game or pasted PGN: a label and a reason for each move, accuracy, an evaluation graph, jumps to mistakes and sacrifices. |
@@ -109,8 +109,7 @@ python -m uvicorn web.server:app --port 8000      # open http://localhost:8000
 ```
 
 or `docker build -t chess-web . && docker run -p 8000:8000 chess-web`.
-The board component is [react-chessboard](https://github.com/Clariity/react-chessboard) (MIT);
-credits for Maia and Stockfish are above.
+The board is [Chessground](https://github.com/lichess-org/chessground), the one Lichess uses.
 
 
 ## Features
@@ -153,7 +152,7 @@ transposition table). `tests/test_search.py` checks the search finds a back-rank
 takes a free queen, avoids stalemating a won position and respects its time limit.
 
 ```
-python -m pytest -q          # 138 tests, about 40 seconds
+python -m pytest -q          # 139 tests, about 40 seconds
 ```
 
 Measured on one cloud CPU core: about 15,000 to 20,000 search nodes a second, roughly twice
@@ -271,13 +270,23 @@ same five commands could drive it too.
 - No endgame tablebases. Opening theory is a table; past it the engine is on its own.
 - The coach explains tactics, development and king safety well, and long-term plans hardly at all:
   Stockfish knows the best move, but the words cover only what can be measured on the board.
-- A Maia opponent's number says whom it imitates, not its measured strength; see
-  [maia/README.md](maia/README.md) for what was measured. My own bots are not calibrated.
+- The human-like opponents were matched to Stockfish's rating scale (see
+  [maia/README.md](maia/README.md)); a chess site's ratings will differ. My own bots are not calibrated.
 - Evaluation is hand-tuned heuristics, not tuned against real game data or
   a neural network (NNUE) like modern engines use.
 
 ## License
 
-Made by Radha Krishna. GPL-3.0 (see [LICENSE](LICENSE)), because the project includes the Maia
-networks and Stockfish, which are GPL-3.0. Opening names are from Lichess (CC0). The board
-component is react-chessboard (MIT).
+Made by Radha Krishna. GPL-3.0-or-later (see [LICENSE](LICENSE)), because the project includes
+GPL software. What comes from others:
+
+| Part | By | Licence |
+|---|---|---|
+| Maia networks | McIlroy-Young, Sen, Kleinberg, Anderson | GPL-3.0 |
+| Stockfish, stockfish.js | the Stockfish developers; Nathan Rugg | GPL-3.0 |
+| Chessground, the board | Lichess | GPL-3.0-or-later |
+| Pieces: Merida | Armando Hernandez Marroquin | GPL-2.0-or-later |
+| Pieces: Cburnett | Colin M.L. Burnett | GPL-2.0-or-later |
+| Pieces: Modern (mpchess) | Maxime Chupin | GPL-3.0-or-later |
+| Sounds ("sfx") | Enigmahack | AGPL-3.0-or-later |
+| Opening names | Lichess | CC0 |
