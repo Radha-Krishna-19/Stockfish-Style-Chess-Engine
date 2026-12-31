@@ -3,7 +3,6 @@ import Board from '../components/Board'
 import Elo from '../components/Elo'
 import OpeningPicker from '../components/OpeningPicker'
 import { listOpenings, positionOf, sanToUci } from '../lib/api'
-import { START_FEN } from '../lib/game'
 import { newGame } from '../lib/newgame'
 import { MAX } from '../lib/opponents'
 import { sansFromPgn } from '../lib/review'
@@ -26,7 +25,7 @@ export default function Openings({ onStart }) {
   return (
     <section className="stage">
       <span className="evalbar-gap" />
-      <div className="board-col"><Board fen={preview?.fen || START_FEN} lastMove={preview?.last} orientation={s.human === 'black' ? 'black' : 'white'} /></div>
+      <div className="board-col"><Board fen={preview?.fen} lastMove={preview?.last} orientation={s.human === 'black' ? 'black' : 'white'} /></div>
       <aside className="side setup">
         <div className="panel-title"><h1>Openings</h1></div>
         <div className="setup-form"><OpeningPicker value={opening} onPick={(o) => set({ opening: o, human: o.side })} /></div>

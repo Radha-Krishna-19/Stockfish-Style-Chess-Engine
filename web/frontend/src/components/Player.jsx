@@ -5,7 +5,7 @@ const fmt = (s) => { const m = Math.floor(s / 60), r = Math.floor(s % 60); retur
 /** A face, or a chess piece for those who have none. */
 export function Face({ who, side = 'white', size }) {
   const [look] = useLook()
-  return <span className={`face ${who.img ? '' : side}`} style={size ? { width: size, height: size } : undefined} aria-hidden="true"><img src={who.img || pieceSrc(side[0] + (who.face || 'P'))} alt="" /></span>
+  return <span className={`face ${side}`} style={size ? { width: size, height: size } : undefined} aria-hidden="true"><img key={who.face} src={pieceSrc(side[0] + (who.face || 'P'))} alt="" /></span>
 }
 export const YOU = { name: 'You', face: 'K' }
 

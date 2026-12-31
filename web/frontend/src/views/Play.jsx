@@ -7,6 +7,7 @@ import Player, { YOU } from '../components/Player'
 import { positionOf } from '../lib/api'
 import { judge, scoutBest, study, wake } from '../lib/coach'
 import { applyUci, captured, formatScore, moveFor, resultText, START_FEN } from '../lib/game'
+import { glide, useCount } from '../lib/motion'
 import { CLOCKS, rematch } from '../lib/newgame'
 import { anyHelp, ASSIST, helpOf, PARTS } from '../lib/help'
 import { useLines } from '../lib/lines'
@@ -27,7 +28,7 @@ export default function Play({ onReview, onLeave }) {
   const [game, setGame] = useStored('game', null)
   useEffect(() => { wake() }, [])
   if (!game) return <Setup />
-  const leave = () => { setGame(null); if (game.mode === 'tal') onLeave('tal'); else if (game.mode === 'lesson') onLeave('openings') }
+  const leave = () => { if (game.mode !== 'tal' && game.mode !== 'lesson') { glide(() => setGame(null), -1); return } setGame(null); if (game.mode === 'tal') onLeave('tal'); else if (game.mode === 'lesson') onLeave('openings') }
   return <Game key={game.id} g={game} setGame={setGame} bot={find(game.bot)} onReview={onReview} onAnalyse={() => onLeave('analyse')} onNew={leave} onAgain={() => rematch(game)} />
 }
 
@@ -257,15 +258,15 @@ function Game({ g, setGame, bot, onReview, onAnalyse, onNew, onAgain }) {
       <div className="board-col">
         {person(other(orientation))}
         <div className="board-box">
-          <Board fen={fen} orientation={orientation} legal={myTurn ? pos.legal : NONE} turn={fen.split(' ')[1] === 'b' ? 'black' : 'white'} inCheck={Boolean(pos?.san[ply - 1]?.match(/[+#]/))}
+          <Board fen={pos ? fen : undefined} fallen={ended && winner && !/time/.test(g.ended?.text || '') ? other(winner) : null} orientation={orientation} legal={myTurn ? pos.legal : NONE} turn={fen.split(' ')[1] === 'b' ? 'black' : 'white'} inCheck={Boolean(pos?.san[ply - 1]?.match(/[+#]/))}
             lastMove={g.moves[ply - 1]} canMove={(c) => myTurn && c === human[0]} onMove={(uci) => { setLook(null); setDraw(null); push(uci) }}
             arrows={arrows} marks={marks} badges={badges} premoveFor={canPremove ? human : null} premove={live ? premove : null} onPremove={setPremove} />
           {ended && card && (
-            <div className="finish" role="dialog" aria-label="Game over">
+            <div className={`finish ${winner ? 'after' : ''}`} role="dialog" aria-label="Game over">
               <div className={`finish-head ${outcome}`}><h2>{outcome === 'win' ? 'You won!' : outcome === 'loss' ? `${foe} won` : 'Draw'}</h2><p>{how}</p><button className="icon-btn" aria-label="Close" onClick={() => setCard(false)}><Icon name="close" /></button></div>
               <div className="finish-body">
                 <p className="finish-score">{tag === '1/2-1/2' ? '½ – ½' : tag.replace('-', ' – ')}</p>
-                {sacs ? <TalLine s={sacs} /> : accuracy !== null && <p className="muted"><b>{accuracy.toFixed(0)}%</b> accuracy</p>}
+                {sacs ? <TalLine s={sacs} /> : accuracy !== null && <p className="muted"><Count to={accuracy} />% accuracy</p>}
                 <button className="go big" disabled={n < 2} onClick={() => onReview({ moves: g.moves, reviews: g.reviews, human })}>Game review</button>
                 <div className="finish-row"><button onClick={onAgain}>{lesson ? 'Again' : 'Rematch'}</button><button onClick={onNew}>New game</button></div>
               </div>
@@ -328,6 +329,7 @@ function Assist({ help, onChange, onBoard }) {
   )
 }
 
+export const Count = ({ to }) => <b>{useCount(to)?.toFixed(0) ?? '–'}</b>
 function TalLine({ s }) {
   return <ul className="tal-line"><li><b>{s.found.length}</b> found</li><li><b>{s.missed.length}</b> missed</li><li><b>{s.early.length}</b> too early</li></ul>
 }

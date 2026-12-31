@@ -1,7 +1,9 @@
 import Board, { useLook } from '../components/Board'
 import Elo from '../components/Elo'
+import Roll from '../components/Roll'
 import Player, { YOU } from '../components/Player'
 import { START_FEN } from '../lib/game'
+import { glide } from '../lib/motion'
 import { CLOCKS, newGame } from '../lib/newgame'
 import { ASSIST } from '../lib/help'
 import { find, MAX, MIN, STEP } from '../lib/opponents'
@@ -44,8 +46,8 @@ export default function Setup() {
         <div className="strength">
           {s.kind === 'elo' ? (
             <>
-              <div className="elo-row"><button className="icon-btn" aria-label="Weaker" disabled={s.elo <= MIN} onClick={() => nudge(-STEP)}>−</button><output>{s.elo >= MAX ? 'Max' : s.elo}</output><button className="icon-btn" aria-label="Stronger" disabled={s.elo >= MAX} onClick={() => nudge(STEP)}>+</button></div>
-              <p className="level">{bot.level}</p>
+              <div className="elo-row"><button className="icon-btn" aria-label="Weaker" disabled={s.elo <= MIN} onClick={() => nudge(-STEP)}>−</button><output><Roll value={s.elo >= MAX ? 'Max' : s.elo} /></output><button className="icon-btn" aria-label="Stronger" disabled={s.elo >= MAX} onClick={() => nudge(STEP)}>+</button></div>
+              <p className="level" key={bot.level}>{bot.level}</p>
               <Elo value={s.elo} onChange={(elo) => set({ elo })} />
               <div className="elo-ends"><span>{MIN}</span><span>Max</span></div>
             </>
@@ -57,7 +59,7 @@ export default function Setup() {
             <select aria-label="Clock" value={s.clockId} onChange={(e) => set({ clockId: e.target.value })}>{CLOCKS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
           </div>
           <label className="switch wide"><span>Analysis during the game</span><input type="checkbox" checked={s.assist} onChange={(e) => set({ assist: e.target.checked })} /><i /></label>
-          <button className="go big" onClick={() => newGame({ bot: bot.id, human: s.human, clockId: s.clockId, help: s.assist ? read('help', ASSIST) : {}, mode: 'play' })}>Play</button>
+          <button className="go big" onClick={() => glide(() => newGame({ bot: bot.id, human: s.human, clockId: s.clockId, help: s.assist ? read('help', ASSIST) : {}, mode: 'play' }))}>Play</button>
         </div>
       </aside>
     </section>

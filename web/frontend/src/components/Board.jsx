@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Chessground } from 'chessground'
 import 'chessground/assets/chessground.base.css'
 import { moveFor, START_FEN } from '../lib/game'
+import { calm, changed } from '../lib/motion'
 import { LABEL } from '../lib/review'
 import Arrows from './Arrows'
 import Sign from './Sign'
@@ -18,17 +19,41 @@ export const useLook = () => {
 }
 const skin = (look) => ({ className: 'cg-wrap', style: { '--light': BOARDS[look.board].light, '--dark': BOARDS[look.board].dark } })
 
+// The board seems to stay while the pages change: a new one starts from the position the last one
+// showed, and its pieces glide from there.
+let last = null, opened = false
+const spot = (p) => (p.style.transform.match(/-?[\d.]+/g) || [0, 0]).map(Number)
+/** Turning the board: the pieces travel round the middle, as they do when a real board is turned, and stay upright. */
+function turnAround(board) {
+  const mid = (board.clientWidth * 7) / 16
+  for (const p of board.querySelectorAll('piece')) {
+    const [x, y] = spot(p), dx = x - mid, dy = y - mid
+    const path = Array.from({ length: 13 }, (_, i) => { const a = Math.PI * (1 - i / 12), c = Math.cos(a), s = Math.sin(a); return { transform: `translate(${mid + dx * c - dy * s}px, ${mid + dx * s + dy * c}px)` } })
+    p.animate(path, { duration: 560, easing: 'cubic-bezier(.45,0,.2,1)' })
+  }
+}
+/** The first board of a visit: pieces drop onto the squares as the wave uncovers them. */
+function dropIn(board) {
+  const one = (board?.clientWidth || 0) / 8
+  if (!one) return                    // on a phone the first page has no board to show
+  for (const p of board.querySelectorAll('piece')) {
+    const [x, y] = spot(p)
+    p.animate([{ opacity: 0, transform: `translate(${x}px, ${y - one * 0.55}px)` }, { opacity: 1, offset: 0.5 }, { opacity: 1, transform: `translate(${x}px, ${y}px)` }], { duration: 340, delay: 170 + (x / one + (7 - y / one)) * 30, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'backwards' })
+  }
+}
+
 /**
  * The board Lichess uses (Chessground), fed by React.
  * legal (UCI list) and canMove(colourLetter) decide what the user may do. onMove(uci) gets a
  * legal move; promotions ask which piece first. While the opponent thinks, premoveFor names
  * the colour that may queue a move, and onPremove gets {from, to} or null.
  */
-export default function Board({ fen, orientation = 'white', legal = NONE, canMove = () => false, onMove, lastMove, inCheck, turn = 'white', arrows = [], marks, badges = [], premoveFor = null, premove = null, onPremove }) {
+export default function Board({ fen, orientation = 'white', legal = NONE, canMove = () => false, onMove, lastMove, inCheck, turn = 'white', arrows = [], marks, badges = [], premoveFor = null, premove = null, onPremove, fallen = null }) {
   const el = useRef(null), cg = useRef(null), now = useRef({})
   const [promo, setPromo] = useState(null)        // {from, to}
   const [drawn, setDrawn] = useState(NONE)        // your own right-click arrows and squares
   const [again, setAgain] = useState(0)           // put the pieces back after a cancelled promotion
+  const [opening, setOpening] = useState(!opened && !calm())      // the wave, once per visit
   const [look] = useLook()
   const mover = premoveFor || (['w', 'b'].map((c) => (full[c] === turn && canMove(c) ? full[c] : null)).find(Boolean) ?? undefined)
   now.current = { legal, onMove, onPremove }
@@ -39,8 +64,10 @@ export default function Board({ fen, orientation = 'white', legal = NONE, canMov
     return m
   }, [legal])
 
-  useEffect(() => {
+  // laid out before the first paint, so a new page never shows an empty board
+  useLayoutEffect(() => {
     cg.current = Chessground(el.current, {
+      ...(last || {}),
       animation: { duration: 180 },
       draggable: { distance: 3, showGhost: true },
       highlight: { lastMove: true, check: true },
@@ -58,23 +85,50 @@ export default function Board({ fen, orientation = 'white', legal = NONE, canMov
       drawable: { eraseOnClick: true, onChange: (l) => setDrawn(l) },
       premovable: { events: { set: (from, to) => now.current.onPremove?.({ from, to }), unset: () => now.current.onPremove?.(null) } },
     })
+    opened = true
     return () => cg.current.destroy()
   }, [])
+  useLayoutEffect(() => {
+    if (!opening) return undefined
+    const id = requestAnimationFrame(() => dropIn(el.current.querySelector('cg-board'))), off = setTimeout(() => setOpening(false), 1100)
+    return () => { cancelAnimationFrame(id); clearTimeout(off) }
+  }, [opening])
 
   useEffect(() => { setPromo(null); cg.current.setShapes([]); setDrawn(NONE) }, [fen])
   // the newest signed move colours its own two squares
   const top = badges.find((b) => lastMove && b.square === lastMove.slice(2, 4))
   const tints = JSON.stringify(top ? pair(lastMove).map((s) => [s, `sign-${top.label}`]) : [])
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!premove && cg.current.state.premovable.current) cg.current.cancelPremove()
+    // no position yet means: keep showing the last one
+    const next = fen || last?.fen || START_FEN, turned = cg.current.state.orientation !== orientation
+    // a whole new position takes a little longer than a move
+    const far = !opening && changed(cg.current.getFen(), next) > 5
+    last = { fen: next, orientation }
     cg.current.set({
-      fen: fen || START_FEN, orientation, turnColor: turn || 'white', check: inCheck ? turn : false, lastMove: pair(lastMove),
+      animation: { duration: far ? 460 : 180, enabled: !calm() },
+      fen: next, orientation, turnColor: turn || 'white', check: inCheck ? turn : false, lastMove: pair(lastMove),
       highlight: { custom: new Map([...JSON.parse(tints), ...Object.keys(marks || {}).map((s) => [s, 'pointed']), ...drawn.filter((d) => !d.dest).map((d) => [d.orig, 'drawn'])]) },
       movable: { color: mover, dests: premoveFor ? new Map() : dests },
       premovable: { enabled: Boolean(premoveFor) },
     })
     if (!lastMove) cg.current.set({ lastMove: [] })
+    if (turned && !opening && !calm()) requestAnimationFrame(() => { const b = el.current?.querySelector('cg-board'); if (b) turnAround(b) })
   }, [fen, orientation, turn, inCheck, lastMove, marks, mover, dests, premoveFor, premove, drawn, tints, again])
+
+  // the king of the side that lost falls over
+  useEffect(() => {
+    if (!fallen) return undefined
+    let fall
+    const id = setTimeout(() => {
+      const k = el.current.querySelector(`piece.king.${fallen}`)
+      if (!k) return
+      const [x, y] = spot(k), to = `translate(${x}px, ${y}px)`
+      k.style.transformOrigin = '50% 82%'
+      fall = k.animate([{ transform: `${to} rotate(0)` }, { transform: `${to} rotate(-9deg)`, offset: 0.25, easing: 'cubic-bezier(.6,0,.9,.5)' }, { transform: `${to} rotate(88deg)`, offset: 0.8, easing: 'ease-out' }, { transform: `${to} rotate(80deg)`, offset: 0.9, easing: 'ease-in' }, { transform: `${to} rotate(86deg)` }], { duration: calm() ? 1 : 720, fill: 'forwards' })
+    }, 260)
+    return () => { clearTimeout(id); fall?.cancel() }
+  }, [fallen, fen, orientation])
 
   const at = (square) => {
     const f = square.charCodeAt(0) - 97, r = Number(square[1]) - 1
@@ -90,6 +144,7 @@ export default function Board({ fen, orientation = 'white', legal = NONE, canMov
         const l = LABEL[b.label]
         return <span key={b.key} className={`sq-badge s-${b.label} ${b.square[1] === (orientation === 'white' ? '8' : '1') ? 'edge-t' : ''} ${b.square[0] === (orientation === 'white' ? 'h' : 'a') ? 'edge-r' : ''}`} style={{ ...at(b.square), '--sign': l.color }} role="img" aria-label={l.name}><Sign label={b.label} />{b.label === 'brilliant' && <span className="sparks">{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <i key={i} style={{ '--i': i }} />)}</span>}</span>
       })}
+      {opening && <div className="wave" aria-hidden="true">{Array.from({ length: 64 }, (_, i) => <i key={i} style={{ '--d': (i % 8) + 7 - (i >> 3) }} />)}</div>}
       {promo && (
         <div className="promo-back" onClick={() => { setPromo(null); setAgain((n) => n + 1) }}>
           <div className={`promo ${(promo.to[1] === '8') === (orientation === 'white') ? '' : 'low'}`} style={{ left: `calc(${at(promo.to).left} - 12.5%)` }} role="dialog" aria-label="Promote pawn to">

@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Icon from './components/Icon'
 import Settings from './components/Settings'
 import { trainingState } from './lib/api'
+import { glide } from './lib/motion'
 import { newGame } from './lib/newgame'
 import Analyse from './views/Analyse'
 import Engine from './views/Engine'
@@ -18,11 +19,30 @@ const MENU = [['play', 'Play', 'board'], ['puzzles', 'Puzzles', 'target'], ['tal
 const UNDER = { review: 'games', analyse: 'games' }
 const fromHash = () => { const h = location.hash.slice(1); return MENU.some(([k]) => k === h) || UNDER[h] ? h : 'play' }
 
+const placeOf = (t) => MENU.findIndex(([k]) => k === (UNDER[t] || t))
+
+/** The light behind the current menu item. It slides to the next one. */
+function useMarker(tab) {
+  const nav = useRef(null), mark = useRef(null)
+  useLayoutEffect(() => {
+    const put = () => { const a = nav.current?.querySelector('[aria-current]'), m = mark.current; if (a && m) { m.style.transform = `translate(${a.offsetLeft}px, ${a.offsetTop}px)`; m.style.width = `${a.offsetWidth}px`; m.style.height = `${a.offsetHeight}px` } }
+    put()
+    const ro = new ResizeObserver(put); ro.observe(nav.current)
+    document.fonts?.ready.then(put)
+    return () => ro.disconnect()
+  }, [tab])
+  return [nav, mark]
+}
+
 export default function App() {
   const [tab, setTab] = useState(fromHash)
   const [visit, setVisit] = useState(0)              // pressing a menu item always opens its first page
   const [reviewing, setReviewing] = useState(null)
-  useEffect(() => { const f = () => setTab(fromHash()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
+  const [nav, mark] = useMarker(tab)
+  useEffect(() => { const root = document.documentElement; const id = setTimeout(() => root.classList.remove('opening'), 1300); return () => clearTimeout(id) }, [])
+  const now = useRef(tab)
+  now.current = tab
+  useEffect(() => { const f = () => { const t = fromHash(); if (t !== now.current) glide(() => setTab(t), placeOf(t) - placeOf(now.current)) }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
   const [learning, setLearning] = useState(false)      // Zero trains in the background: say so on its tab
   useEffect(() => {
     const ask = () => trainingState().then((s) => setLearning(s.running)).catch(() => setLearning(false))
@@ -30,7 +50,7 @@ export default function App() {
     const id = setInterval(ask, 10000)
     return () => clearInterval(id)
   }, [tab])
-  const go = (t) => { location.hash = t; setTab(t); setVisit((v) => v + 1); scrollTo(0, 0) }
+  const go = (t) => { const way = placeOf(t) - placeOf(tab); now.current = t; location.hash = t; glide(() => { setTab(t); setVisit((v) => v + 1); scrollTo(0, 0) }, way) }
   const review = (game) => { setReviewing(game); go('review') }
   const playZero = () => { newGame({ bot: 'zero', human: 'white' }); go('play') }
 
@@ -41,7 +61,7 @@ export default function App() {
           <svg viewBox="8.5 9 24 24" aria-hidden="true"><path d="M12 33h17l-1.5-4c-2-1-3-3-2.5-6l3-4c.5-3-1-6-4-7l-1-3-2 2c-4 1-7 4-7.5 8l3 .5L13 24c0 3 1 5 2.5 5z" fill="currentColor" /></svg>
           <span>Chess Engine</span>
         </a>
-        <nav aria-label="Main">{MENU.map(([k, l, icon]) => <a key={k} className={k === 'zero' ? 'low' : ''} href={`#${k}`} aria-current={(UNDER[tab] || tab) === k ? 'page' : undefined} onClick={(e) => { e.preventDefault(); go(k) }}><Icon name={icon} size={20} /><span>{l}</span>{k === 'zero' && learning && <i className="on-air" role="img" aria-label="training now" />}</a>)}</nav>
+        <nav aria-label="Main" ref={nav}><i className="marker" ref={mark} aria-hidden="true" />{MENU.map(([k, l, icon], i) => <a key={k} style={{ '--i': i }} className={k === 'zero' ? 'low' : ''} href={`#${k}`} aria-current={(UNDER[tab] || tab) === k ? 'page' : undefined} onClick={(e) => { e.preventDefault(); go(k) }}><Icon name={icon} size={20} /><span>{l}</span>{k === 'zero' && learning && <i className="on-air" role="img" aria-label="training now" />}</a>)}</nav>
         <Settings />
       </header>
       <main key={`${tab}${visit}`} className="view">

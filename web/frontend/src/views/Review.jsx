@@ -8,6 +8,7 @@ import { judge, think } from '../lib/coach'
 import { START_FEN, applyUci, formatScore } from '../lib/game'
 import { LABEL, LABELS, accuracyOf, countLabels, sansFromPgn, toPgn, winChance } from '../lib/review'
 import { soundFor } from '../lib/sound'
+import { Count } from './Play'
 import { useWheel } from '../lib/wheel'
 
 /** given: {moves, reviews}. Reviews already made during the game are reused. */
@@ -175,7 +176,7 @@ function Reviewed({ game, onClose }) {
             ) : (
               <>
                 <div className="scores">
-                  {['white', 'black'].map((s) => { const a = accuracyOf(rows, s === 'white'); return <div key={s}><span className={`swatch ${s}`} /><b>{a === null ? '–' : a.toFixed(0)}</b><span className="muted small">{s === 'white' ? 'White' : 'Black'}</span></div> })}
+                  {['white', 'black'].map((s) => { const a = accuracyOf(rows, s === 'white'); return <div key={s}><span className={`swatch ${s}`} /><Count to={a} /><span className="muted small">{s === 'white' ? 'White' : 'Black'}</span></div> })}
                 </div>
                 <EvalGraph evals={evals} total={total + 1} rows={rows} ply={ply} onPick={goTo} />
               </>
