@@ -28,7 +28,7 @@ walks through every concept and algorithm used here in detail.
 ## Play it in the browser (web version)
 
 A **FastAPI** backend and a **React** front end, built to feel like playing a person online:
-slide to a rating, press Play. A game is just a game: no evaluation, no comments, no move signs. They come afterwards, in Game Review. The rated opponent takes a second over an obvious move and longer over a hard one, and it talks: hang a queen and it will thank you. When it is completely winning it may promote to a knight or eat your last pawns first, but only if Stockfish agrees the move still wins. Trash talk can be switched off.
+slide to a rating, press Play. A game is just a game: no evaluation, no comments, no move signs. They come afterwards, in Game Review. The rated opponent takes a second over an obvious move and longer over a hard one, and it chats with you during the game (Bot chat, can be switched off).
 
 **What belongs to this project and what does not.** The rules, the Python engine, the bots, the coach's
 words, the opening lessons, Zero and the interface were written for it. Two open-source engines do what a

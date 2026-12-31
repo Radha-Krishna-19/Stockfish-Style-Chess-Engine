@@ -49,7 +49,7 @@ export default function Setup() {
               <p className="level" key={bot.level}>{bot.level}</p>
               <Elo value={s.elo} onChange={(elo) => set({ elo })} />
               <div className="elo-ends"><span>{MIN}</span><span>Max</span></div>
-              <label className="switch wide">Trash talk<input type="checkbox" checked={s.talk !== false} onChange={(e) => set({ talk: e.target.checked })} /><i /></label>
+              <label className="switch wide">Bot chat<input type="checkbox" checked={s.talk !== false} onChange={(e) => set({ talk: e.target.checked })} /><i /></label>
             </>
           ) : <><div className="elo-row"><output>{bot.name}</output></div><p className="level">{bot.level}</p></>}
         </div>
