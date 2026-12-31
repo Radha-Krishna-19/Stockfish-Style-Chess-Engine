@@ -2,13 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Board, { EvalBar } from '../components/Board'
 import Icon from '../components/Icon'
 import Moves, { Comment } from '../components/Moves'
+import Sign from '../components/Sign'
 import { positionOf, sanToUci } from '../lib/api'
 import { judge } from '../lib/coach'
-import { formatScore } from '../lib/game'
+import { START_FEN, formatScore } from '../lib/game'
 import { LABEL, LABELS, accuracyOf, countLabels, sansFromPgn, toPgn, winChance } from '../lib/review'
 
 /** given: {moves, reviews}. Reviews already made during the game are reused. */
-export default function Review({ given }) {
+export default function Review({ given, onBack }) {
   const [game, setGame] = useState(given)
   const [pgn, setPgn] = useState('')
   const [error, setError] = useState('')
@@ -19,12 +20,16 @@ export default function Review({ given }) {
   }
   if (game?.moves?.length) return <Reviewed key={game.moves.join('')} game={game} onClose={() => { setGame(null); setPgn('') }} />
   return (
-    <section className="page narrow">
-      <h1>Game <em>review</em></h1>
-      <label className="lead" htmlFor="pgn">Paste a game (PGN), or open one from Games.</label>
-      <textarea id="pgn" className="pgn" value={pgn} onChange={(e) => setPgn(e.target.value)} placeholder="1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 …" />
-      {error && <p className="error">{error}</p>}
-      <button className="cta" onClick={load} disabled={!pgn.trim() || loading}>{loading ? 'Reading the game…' : 'Review this game'}</button>
+    <section className="stage">
+      <span className="evalbar-gap" />
+      <div className="board-col"><Board fen={START_FEN} /></div>
+      <aside className="side setup">
+        <div className="panel-title"><button className="icon-btn" aria-label="Back to games" onClick={onBack}><Icon name="prev" /></button><h1>Review a game</h1></div>
+        <div className="paste"><label className="muted" htmlFor="pgn">Paste the moves (PGN)</label>
+          <textarea id="pgn" className="pgn" value={pgn} onChange={(e) => setPgn(e.target.value)} placeholder="1. e4 e5 2. Nf3 Nc6 …" />
+          {error && <p className="error">{error}</p>}</div>
+        <div className="solve-foot"><button className="go big" onClick={load} disabled={!pgn.trim() || loading}>{loading ? 'Reading…' : 'Review'}</button></div>
+      </aside>
     </section>
   )
 }
@@ -77,7 +82,7 @@ function Reviewed({ game, onClose }) {
     a.href = URL.createObjectURL(new Blob([toPgn(pos.san, { white: 'White', black: 'Black' })], { type: 'application/x-chess-pgn' }))
     a.download = 'game.pgn'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }
-  const turning = rows.some((r) => r && ['mistake', 'blunder'].includes(r.label))
+  const turning = rows.some((r) => r && ['mistake', 'miss', 'blunder'].includes(r.label))
 
   return (
     <>
@@ -103,19 +108,19 @@ function Reviewed({ game, onClose }) {
           {error && <p className="error">{error} <button className="text" onClick={() => setAgain((a) => a + 1)}>Try again</button></p>}
           {ready < total && !error && <div className="progress-line"><span className="muted small">Reviewing move {Math.ceil((ready + 1) / 2)} of {Math.ceil(total / 2)}</span><div className="progress"><i style={{ transform: `scaleX(${ready / total})` }} /></div></div>}
           {row && <div className="say"><Comment row={row}>{showArrow && <span className="muted"> Best was <b>{row.best_san}</b>.</span>}</Comment></div>}
-          {turning && <div className="row"><button onClick={() => next(['mistake', 'blunder'])}>Next mistake</button>{rows.some((r) => r && ['brilliant', 'brave'].includes(r.label)) && <button onClick={() => next(['brilliant', 'brave'])}>Next sacrifice</button>}</div>}
+          {turning && <div className="row"><button onClick={() => next(['mistake', 'miss', 'blunder'])}>Next mistake</button>{rows.some((r) => r && ['brilliant', 'brave'].includes(r.label)) && <button onClick={() => next(['brilliant', 'brave'])}>Next sacrifice</button>}</div>}
           <Moves sans={pos?.san || []} reviews={rows} ply={ply} onPick={setPly} />
           <div className="tools"><button onClick={onClose}><Icon name="plus" size={20} /><span>Another</span></button><button onClick={() => setFlip(!flip)}><Icon name="flip" size={20} /><span>Flip</span></button><button onClick={download} disabled={!pos}><Icon name="save" size={20} /><span>PGN</span></button></div>
         </aside>
       </section>
-      <section className="page">
-        <h2>Move by move</h2>
+      <details className="page fold">
+        <summary>All the numbers</summary>
         <table className="ledger">
           <thead><tr><th scope="col">Kind of move</th><th scope="col">White</th><th scope="col">Black</th></tr></thead>
           <tbody>{LABELS.map((l) => (
-            <tr key={l.key}><th scope="row"><span className="tag" style={{ background: l.color, color: l.ink }}>{l.icon}</span>{l.name}</th><td>{counts.white[l.key] || '–'}</td><td>{counts.black[l.key] || '–'}</td></tr>))}</tbody>
+            <tr key={l.key}><th scope="row"><span className="tag" style={{ '--sign': l.color }}><Sign label={l.key} /></span>{l.name}</th><td>{counts.white[l.key] || '–'}</td><td>{counts.black[l.key] || '–'}</td></tr>))}</tbody>
         </table>
-      </section>
+      </details>
     </>
   )
 }
@@ -134,7 +139,7 @@ function EvalGraph({ evals, total, rows, ply, onPick }) {
         <line x1="0" x2={W} y1={H / 2} y2={H / 2} className="g-mid" />
         <line x1={x(ply)} x2={x(ply)} y1="0" y2={H} className="g-cur" />
       </svg>
-      {rows.map((r, i) => r && evals[i + 1] !== undefined && ['brilliant', 'brave', 'mistake', 'blunder'].includes(r.label) && (
+      {rows.map((r, i) => r && evals[i + 1] !== undefined && ['brilliant', 'great', 'brave', 'mistake', 'miss', 'blunder'].includes(r.label) && (
         <i key={i} className="g-dot" style={{ left: `${x(i + 1) / 10}%`, top: `${(y(evals[i + 1]) / H) * 100}%`, background: LABEL[r.label].color }} />))}
     </div>
   )

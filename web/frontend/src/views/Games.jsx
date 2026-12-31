@@ -1,45 +1,40 @@
 import { useState } from 'react'
+import { MiniBoard } from '../components/Board'
+import Icon from '../components/Icon'
+import { Face } from '../components/Player'
+import { PEOPLE, ZERO } from '../lib/opponents'
 import { useStored } from '../lib/store'
 
-const WORD = { win: 'Won', loss: 'Lost', draw: 'Drew' }
-export default function Games({ onReview, onPlay }) {
+const MARK = { win: ['+', 'Won'], loss: ['\u2212', 'Lost'], draw: ['=', 'Drew'] }
+const face = (name) => [...PEOPLE, ZERO].find((o) => name?.startsWith(o.name)) || { face: 'N' }
+export default function Games({ onReview, onPlay, onPaste, onAnalyse }) {
   const [games, setGames] = useStored('games', [])
   const [sure, setSure] = useState(false)
-  if (!games.length) {
-    return (
-      <section className="page narrow"><h1>Your <em>games</em></h1>
-        <p className="lead">Finished games are kept here, on this device, with their reviews.</p>
-        <button className="cta" onClick={onPlay}>Play a game</button></section>
-    )
-  }
   const count = (o) => games.filter((g) => g.outcome === o).length
   const rated = games.filter((g) => g.accuracy !== null)
-  const mean = (l) => l.reduce((s, g) => s + g.accuracy, 0) / l.length
-  const by = Object.values(games.reduce((m, g) => { const k = g.opening || 'No named opening'; m[k] ||= { name: k, n: 0, win: 0 }; m[k].n += 1; if (g.outcome === 'win') m[k].win += 1; return m }, {})).sort((a, b) => b.n - a.n).slice(0, 6)
-  const trend = [...rated].reverse().slice(-20)
+  const tools = <div className="page-tools"><button onClick={onPaste}><Icon name="check" size={20} />Review a game</button><button onClick={onAnalyse}><Icon name="scope" size={20} />Analysis board</button></div>
+  if (!games.length) {
+    return (
+      <section className="page empty">
+        <span className="pic"><MiniBoard fen="r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 1" /></span>
+        <h1>No games yet</h1><button className="go big" onClick={onPlay}>Play one</button>{tools}
+      </section>
+    )
+  }
   return (
-    <section className="page">
-      <h1>Your <em>games</em></h1>
+    <section className="page mid">
+      <header className="page-head"><h1>Games</h1>{tools}</header>
       <div className="tally">
         <div><b>{count('win')}</b><span>won</span></div><div><b>{count('draw')}</b><span>drawn</span></div><div><b>{count('loss')}</b><span>lost</span></div>
-        {rated.length > 0 && <div><b>{mean(rated).toFixed(0)}%</b><span>average accuracy</span></div>}
-        {trend.length > 2 && <figure className="trend"><div>{trend.map((g) => <i key={g.id} title={`${g.accuracy.toFixed(0)}%`} style={{ height: `${Math.max(4, g.accuracy)}%` }} />)}</div><figcaption className="muted small">Accuracy, last {trend.length} games</figcaption></figure>}
+        {rated.length > 0 && <div><b>{(rated.reduce((s, g) => s + g.accuracy, 0) / rated.length).toFixed(0)}%</b><span>accuracy</span></div>}
       </div>
-      <div className="columns">
-        <div>
-          <h2>Played</h2>
-          <ul className="game-list">{games.map((g) => (
-            <li key={g.id}><button onClick={() => onReview({ moves: g.moves, reviews: g.reviews, human: g.human })}>
-              <span className={`res ${g.outcome}`}>{WORD[g.outcome]}</span><b>{g.bot}</b><span className="muted">{g.opening || 'No named opening'}</span>
-              <span className="muted small">{Math.ceil(g.moves.length / 2)} moves{g.accuracy !== null ? `, ${g.accuracy.toFixed(0)}%` : ''}</span><time className="muted small">{new Date(g.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</time></button></li>))}</ul>
-          {sure ? <div className="row"><span>Delete all {games.length} games?</span><button className="danger" onClick={() => { setGames([]); setSure(false) }}>Delete</button><button onClick={() => setSure(false)}>Keep them</button></div>
-            : <button className="text" onClick={() => setSure(true)}>Delete all games</button>}
-        </div>
-        <div>
-          <h2>Openings</h2>
-          <ul className="bars">{by.map((o) => <li key={o.name}><span>{o.name}</span><span className="muted small">{o.win} of {o.n} won</span><i><u style={{ width: `${(o.win / o.n) * 100}%` }} /></i></li>)}</ul>
-        </div>
-      </div>
+      <ul className="game-list">{games.map((g) => (
+        <li key={g.id}><button onClick={() => onReview({ moves: g.moves, reviews: g.reviews, human: g.human })}>
+          <Face who={face(g.bot)} side="black" /><span className="who"><b>{g.bot}</b><span className="muted">{g.opening || `${Math.ceil(g.moves.length / 2)} moves`}</span></span>
+          <span className="acc">{g.accuracy !== null && `${g.accuracy.toFixed(0)}%`}</span><time className="muted">{new Date(g.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</time>
+          <span className={`res ${g.outcome}`} role="img" aria-label={MARK[g.outcome][1]}>{MARK[g.outcome][0]}</span></button></li>))}</ul>
+      {sure ? <div className="row"><span>Delete all {games.length} games?</span><button className="danger" onClick={() => { setGames([]); setSure(false) }}>Delete</button><button onClick={() => setSure(false)}>Keep</button></div>
+        : <button className="quiet" onClick={() => setSure(true)}>Delete all</button>}
     </section>
   )
 }

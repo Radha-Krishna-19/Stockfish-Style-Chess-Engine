@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import Board, { useLook } from '../components/Board'
+import Icon from '../components/Icon'
 import Player, { Face, YOU } from '../components/Player'
 import { START_FEN } from '../lib/game'
 import { CLOCKS, newGame } from '../lib/newgame'
-import { find, GROUPS, ZERO } from '../lib/opponents'
+import { find, PEOPLE, ZERO } from '../lib/opponents'
 import { useStored } from '../lib/store'
 import { pieceSrc } from '../lib/theme'
 
@@ -15,26 +16,22 @@ export function Sides({ value, onPick }) {
     <div className="sides" role="group" aria-label="Your colour">
       {[['white', 'White'], ['random', 'Random'], ['black', 'Black']].map(([v, l]) => (
         <button key={v} aria-pressed={value === v} aria-label={`Play ${l}`} title={l} onClick={() => onPick(v)}>
-          {v === 'random' ? <span className="half"><img src={pieceSrc(look.pieces, 'wK')} alt="" /><img src={pieceSrc(look.pieces, 'bK')} alt="" /></span> : <img src={pieceSrc(look.pieces, `${v[0]}K`)} alt="" />}
+          {v === 'random' ? <span className="half"><img src={pieceSrc('wK')} alt="" /><img src={pieceSrc('bK')} alt="" /></span> : <img src={pieceSrc(`${v[0]}K`)} alt="" />}
         </button>
       ))}
     </div>
   )
 }
 
-/** Pick a face, press Play. */
+/** Pick a face, press Play. The last tile swaps in the engines made in this project. */
 export function Opponents({ value, ours, onPick }) {
-  const [open, setOpen] = useState(false)
-  const shown = open ? [...GROUPS, ['My engines', [...ours, ZERO]]] : GROUPS
+  const mine = [...ours, ZERO]
+  const [own, setOwn] = useState(() => mine.some((o) => o.id === value))
   return (
-    <div className="roster">
-      {shown.map(([title, list]) => (
-        <div key={title}><h3>{title}</h3>
-          <div className="faces">{list.map((o) => (
-            <button key={o.id} aria-pressed={value === o.id} onClick={() => onPick(o.id)} aria-label={`${o.name} ${o.rating || o.tag || ''}`}><Face who={o} side="black" /><span>{o.rating || o.tag || o.name}</span></button>))}</div>
-        </div>
-      ))}
-      {!open && <button className="text" onClick={() => setOpen(true)}>Show my own engines</button>}
+    <div className="roster faces">
+      {(own ? mine : PEOPLE).map((o) => (
+        <button key={o.id} aria-pressed={value === o.id} onClick={() => onPick(o.id)} aria-label={`${o.name} ${o.rating || o.tag || ''}`}><Face who={o} side="black" /><span>{own ? o.name : o.rating}</span></button>))}
+      <button className="swap" onClick={() => setOwn(!own)}><span className="face"><Icon name={own ? 'undo' : 'chip'} size={22} /></span><span>{own ? 'People' : 'Engines'}</span></button>
     </div>
   )
 }

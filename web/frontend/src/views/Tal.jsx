@@ -46,7 +46,7 @@ function Home({ onPick, onStart }) {
   }
   return (
     <section className="page tal">
-      <header className="tal-head"><h1>Play like Tal</h1></header>
+      <h1>Play like Tal</h1>
       <div className="tal-cards">
         <button onClick={() => onPick('guess')}><Pic fen={CARD.guess} /><h2>Be Tal</h2><p>Find his moves in his own games.</p><span className="tal-meta">{Object.keys(stars).length} played</span></button>
         <button onClick={() => onPick('sac')}><Pic fen={CARD.sac} /><h2>Sacrifice or not?</h2><p>Some work. Some are traps.</p><span className="tal-meta">Rating {r.r}</span></button>
@@ -135,7 +135,7 @@ function Chair({ g, onBack, onNext }) {
   const you = state === 'ask'
   const fen = tried?.fen || fens[Math.min(ply, fens.length - 1)]
   const got = points.reduce((a, b) => a + b, 0)
-  const head = state === 'told' ? (talk.ok ? 'Just like Tal!' : talk.fine ? 'Good move' : 'Tal played') : state === 'ask' || state === 'check' ? 'Your move, Misha' : state === 'end' ? 'Tal wins' : ' '
+  const head = state === 'told' ? (talk.ok ? 'Just like Tal!' : talk.fine ? 'Good move' : 'Tal played') : state === 'ask' || state === 'check' ? 'Your move' : state === 'end' ? 'Tal wins' : ' '
   return (
     <section className="stage">
       <span className="evalbar-gap" />

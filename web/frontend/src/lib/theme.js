@@ -1,10 +1,9 @@
-// Boards are drawn in CSS. The pieces are open-licensed sets from Lichess (see README).
+// Boards are drawn in CSS, in soft colours that are easy to look at for a long game.
 export const BOARDS = {
-  green: { name: 'Green', light: '#ebecd3', dark: '#6f9455' },
-  walnut: { name: 'Walnut', light: '#efdcbb', dark: '#b28762' },
-  blue: { name: 'Blue', light: '#e6ebef', dark: '#7795b2' },
-  grey: { name: 'Grey', light: '#dcdcda', dark: '#8a8d90' },
+  green: { name: 'Green', light: '#e6e4d2', dark: '#7f9a72' },
+  walnut: { name: 'Walnut', light: '#e8dac3', dark: '#ae8a69' },
+  blue: { name: 'Blue', light: '#dfe4e8', dark: '#8098ae' },
+  grey: { name: 'Grey', light: '#d9d8cf', dark: '#8f9192' },
 }
-export const PIECES = { merida: { name: 'Merida' }, cburnett: { name: 'Cburnett' }, mpchess: { name: 'Modern' } }
-export const LOOK = { board: 'green', pieces: 'merida' }
-export const pieceSrc = (set, p) => `/pieces/${PIECES[set] ? set : LOOK.pieces}/${p}.svg`
+export const LOOK = { board: 'green' }
+export const pieceSrc = (p) => `/pieces/maestro/${p}.svg`

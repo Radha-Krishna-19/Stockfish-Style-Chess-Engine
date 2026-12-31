@@ -26,6 +26,7 @@ from engine.tactics import (NAME, VALUE, attackers, attacks_from, best_capture, 
 SACRIFICE = 110            # centipawns offered before we call it a sacrifice: more than a pawn
 MIN_DEPTH = 4
 GOOD_THEORY = "good theory"
+ONLY_MOVE = 12             # win chance the second-best move must lose for the best one to be "great"
 LABEL_LIMITS = [("best", 0.4), ("excellent", 2), ("good", 5), ("inaccuracy", 10), ("mistake", 20), ("blunder", 1e9)]
 
 
@@ -99,6 +100,7 @@ class Given:
         first = next(iter(self.scores))
         self.pv, self.score = self.replies[first], self.scores[first]
         self.best = self.pv[0][0]
+        self.second = max((s for u, s in self.scores.items() if u != first), default=None)
         for line in self.replies.values():
             self._remember(line)
 
@@ -306,8 +308,14 @@ def review(board, move, analysis, movetime=0.8, book_name=None, whose="your"):
     decided = best >= 700 and best < MATE_THRESHOLD
     if verdict == "sound" and not decided:
         label = "brilliant"
-    elif verdict == "brave" and label not in ("best", "excellent", "good"):
+    elif verdict == "brave" and len(legal) > 1 and label not in ("best", "excellent", "good"):
         label = "brave"
+    elif len(legal) == 1:
+        label = "forced"
+    elif label == "best" and _only_good_move(board, move, analysis, best):
+        label = "great"
+    elif label in ("inaccuracy", "mistake", "blunder") and _missed(best, played):
+        label = "miss"
     if book_name:
         label = "book"
     best_san = analysis.pv[0][1] if analysis.pv else None
@@ -321,6 +329,21 @@ def review(board, move, analysis, movetime=0.8, book_name=None, whose="your"):
         "sacrifice": verdict, "text": text,
         "best_text": sentence(board, analysis.best, best_san) if analysis.best and move != analysis.best else None,
     }
+
+
+def _only_good_move(board, move, analysis, best):
+    """The move was the only one that held, and not simply taking a piece back."""
+    second = getattr(analysis, "second", None)
+    if move != analysis.best or second is None or abs(best) >= 900:
+        return False
+    return win_chance(best) - win_chance(second) >= ONLY_MOVE and capture_gain(board, move) < 90
+
+
+def _missed(best, played):
+    """A win was there and the move let it go, without making the game worse than level."""
+    if best >= MATE_THRESHOLD:
+        return -80 <= played < MATE_THRESHOLD
+    return best >= 200 and -80 <= played < 100
 
 
 def _given(board, move):
@@ -380,12 +403,12 @@ def _explain(board, move, san, an, played, best, loss, label, verdict, offered, 
     given = _given(board, move) if offered else ""
     if label == "brilliant":
         end = "It forces mate." if played >= MATE_THRESHOLD else "The engine takes everything and still likes the position."
-        return f"A sound sacrifice. {san} offers {given}, and it works. {end}"
+        return f"{san} is brilliant. It offers {given}, and it works. {end}"
     if label == "brave":
-        return (f"A brave sacrifice. {san} gives {given} for an attack. The engine puts it {_pawns(best - played)} pawns behind "
+        return (f"{san} is a brave sacrifice. It gives {given} for an attack. The engine puts it {_pawns(best - played)} pawns behind "
                 f"{best_san}, so a perfect defender would hold. Few people are. Now every move must bring another piece to the king.")
     why = _punishment(board, move, an)
-    if verdict == "loose" and label in ("mistake", "blunder"):
+    if verdict == "loose" and label in ("mistake", "miss", "blunder"):
         after = board.copy()
         after.make_move(move)
         a = king_attack(after, board.side_to_move)
@@ -393,7 +416,10 @@ def _explain(board, move, san, an, played, best, loss, label, verdict, offered, 
         verdict_text = (f"That gives {given}, but the attack is too small: {n} attacking, {d} defending."
                         if n else f"That gives {given} with no attack behind it.")
         return f"{verdict_text} {why}." if why else verdict_text
-    if label in ("best", "excellent"):
+    if label in ("best", "great", "excellent"):
+        only = " Nothing else was as good." if label == "great" else ""
+        return sentence(board, move, san, whose) + only
+    if label == "forced":
         return sentence(board, move, san, whose)
     if label == "good":
         return f"{sentence(board, move, san, whose)} {best_san} was a little stronger."

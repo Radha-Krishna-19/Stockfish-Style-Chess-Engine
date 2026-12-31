@@ -20,7 +20,7 @@ def test_the_losing_capture_is_not_called_best():
     b = Board.from_fen(BEFORE_47)
     an = Analysis(b, 1.0)
     assert an.best.uci() != "b1b2" and an.score > 300
-    assert review(b, move(b, "b1b2"), an, 1.0)["label"] == "blunder"
+    assert review(b, move(b, "b1b2"), an, 1.0)["label"] == "miss"
 
 
 def test_a_pawn_about_to_queen_is_not_scored_as_a_win_for_the_other_side():
@@ -38,7 +38,7 @@ def test_a_winning_side_does_not_repeat():
     child.make_move(an.best)
     assert an.score > 300 and child.hash not in seen
     r = review(b, move(b, "a2b2"), an, 0.6)
-    assert r["label"] == "blunder" and "repeats the position" in r["text"]
+    assert r["label"] == "miss" and "repeats the position" in r["text"]
 
 
 def test_a_losing_side_takes_the_draw():

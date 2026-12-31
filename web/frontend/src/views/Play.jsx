@@ -194,7 +194,7 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
   if (coached) {
     for (const i of [ply - 1, live ? ply - 2 : -1]) {
       const r = rows[i]
-      if (!r || !isNotable(r.label) || badges.some((b) => b.square === r.uci.slice(2, 4)) || (i === ply - 2 && g.moves[ply - 1]?.slice(2, 4) === r.uci.slice(2, 4))) continue
+      if (!r || badges.some((b) => b.square === r.uci.slice(2, 4)) || (i === ply - 2 && g.moves[ply - 1]?.slice(2, 4) === r.uci.slice(2, 4))) continue
       badges.push({ key: `${i}${r.uci}`, square: r.uci.slice(2, 4), label: r.label })
     }
   }
@@ -232,7 +232,7 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
   const how = g.ended ? g.ended.text : resultText(pos?.result, pos?.winner).replace(/^Checkmate.*/, 'by checkmate').replace(/^Draw(:| by)? /, (m) => (m.includes('by') ? 'by ' : '')).replace(/\.$/, '')
 
   return (
-    <section className={`stage play ${coached && row?.label === 'brilliant' ? 'blaze' : ''}`}>
+    <section className="stage play">
       <Keys map={{ h: hint }} />
       {coached && !tal ? <EvalBar cp={score} orientation={orientation} label={formatScore(score)} /> : <span className="evalbar-gap" />}
       <div className="board-col">

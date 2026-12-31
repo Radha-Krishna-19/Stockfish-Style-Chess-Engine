@@ -12,7 +12,7 @@ test('accuracy averages one side and ignores gaps', () => {
 })
 test('win chance is even at zero and symmetric', () => { expect(winChance(0)).toBe(50); expect(winChance(200) + winChance(-200)).toBeCloseTo(100) })
 test('every label the coach can send has a look', () => {
-  for (const k of ['brilliant', 'brave', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'blunder']) expect(LABEL[k].icon).toBeTruthy()
+  for (const k of ['brilliant', 'great', 'brave', 'best', 'excellent', 'good', 'book', 'forced', 'inaccuracy', 'mistake', 'miss', 'blunder']) expect(LABEL[k].color).toBeTruthy()
 })
 test('PGN survives a round trip', () => { const s = ['e4', 'e5', 'Nf3']; expect(sansFromPgn(toPgn(s, { result: '1-0', opening: "King's Pawn" }))).toEqual(s) })
 test('captured pieces and the lead come from the board', () => {

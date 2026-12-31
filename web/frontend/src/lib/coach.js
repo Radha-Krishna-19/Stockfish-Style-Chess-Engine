@@ -24,7 +24,10 @@ const orOurs = (job, ours) => job.catch((e) => { if (e instanceof Missing) retur
 
 /** Review the last move of `moves`. */
 export const judge = ({ fen, moves, opening, mine = true, rating, ms = 220, onInfo }, signal) => orOurs((async () => {
-  const before = await known({ fen, moves: moves.slice(0, -1), signal })
+  const was = { fen, moves: moves.slice(0, -1) }
+  let before = await known({ ...was, signal })
+  // the best move is only "great" if nothing else was close, so look at the second best too
+  if (before.asked < 2 && before.lines[0]?.uci === moves.at(-1)) before = await think({ ...was, ms: 250, lines: 2, signal })
   const now = await think({ fen, moves, ms, signal, onInfo })
   return (await coachWords({ fen, moves, opening, mine, rating, before: send(before), now: send(now) }, signal)).review
 })(), () => coachReview({ fen, moves, opening, movetime_ms: 600 }, signal))
@@ -51,7 +54,7 @@ export function peopleSay(row) {
   const p = row?.people
   if (!p || !row.best || row.label === 'book') return null
   if (row.uci === row.best) return p.played < 0.2 ? `${pct(p.played)} of ${p.rating} players find this.` : null
-  if (!['inaccuracy', 'mistake', 'blunder'].includes(row.label)) return null
+  if (!['inaccuracy', 'mistake', 'miss', 'blunder'].includes(row.label)) return null
   if (p.played >= 0.2) return `A common slip: ${pct(p.played).toLowerCase()} of ${p.rating} players do the same.`
   return p.best >= 0.05 ? `${pct(p.best)} of ${p.rating} players find ${row.best_san}.` : `Hard to see: ${pct(p.best).toLowerCase()} of ${p.rating} players find ${row.best_san}.`
 }

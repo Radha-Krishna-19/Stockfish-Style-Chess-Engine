@@ -29,18 +29,12 @@ export default function Zero({ onPlay }) {
   return (
     <>
       {mode === 'train' ? <TrainZero tabs={tabs} onMeasured={load} /> : <Versions tabs={tabs} gens={gens} onPlay={onPlay} />}
-      <section className="page">
-        {climb(gens).length > 1 && (
-          <>
-            <h2>Is it learning?</h2>
-            <p className="lead">Every 20 rounds the new Zero plays 200 games against its best version. It takes over only with 55% or more. Shorter matches from earlier training do not count here.</p>
-            <Progress steps={climb(gens)} />
-          </>
-        )}
-        <h2>How it works</h2>
-        <p className="lead">Each round is about 96 games. The search tries moves the network likes, the games show which ones won, and the network learns to like those more. Then it plays again, a little better.</p>
-        <p className="muted">The real AlphaZero played 44 million games on thousands of special chips. This one learned from 160,000 on one computer, using a faster copy of this trainer written in C. The button above runs the Python one, so expect small steps. Games that hit the move limit are scored by material, a shortcut the original did not need.</p>
-      </section>
+      <details className="page fold">
+        <summary>How Zero learns</summary>
+        <p className="lead">It plays about 96 games against itself, learns which moves won, and plays again. After 20 rounds the new version must score 55% over 200 games to replace the best one.</p>
+        {climb(gens).length > 1 && <Progress steps={climb(gens)} />}
+        <p className="muted">AlphaZero played 44 million games on thousands of special chips. This one learned from about 160,000 on one computer. Matches of fewer than 200 games do not move the line.</p>
+      </details>
     </>
   )
 }

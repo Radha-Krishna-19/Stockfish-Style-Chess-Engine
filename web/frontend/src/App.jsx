@@ -13,8 +13,10 @@ import Puzzles from './views/Puzzles'
 import Tal from './views/Tal'
 import Zero from './views/Zero'
 
-const TABS = [['play', 'Play', 'board'], ['puzzles', 'Puzzles', 'target'], ['tal', 'Tal', 'flame'], ['openings', 'Openings', 'book'], ['review', 'Review', 'check'], ['analyse', 'Analysis', 'scope'], ['games', 'Games', 'list'], ['zero', 'Zero', 'spark'], ['engine', 'Engine', 'chip']]
-const fromHash = () => { const h = location.hash.slice(1); return TABS.some(([k]) => k === h) ? h : 'play' }
+// Five things to do, and two to read about at the bottom. Review and Analysis open from Games.
+const MENU = [['play', 'Play', 'board'], ['puzzles', 'Puzzles', 'target'], ['tal', 'Tal', 'flame'], ['openings', 'Openings', 'book'], ['games', 'Games', 'list'], ['zero', 'Zero', 'spark'], ['engine', 'About', 'chip']]
+const UNDER = { review: 'games', analyse: 'games' }
+const fromHash = () => { const h = location.hash.slice(1); return MENU.some(([k]) => k === h) || UNDER[h] ? h : 'play' }
 
 export default function App() {
   const [tab, setTab] = useState(fromHash)
@@ -37,9 +39,9 @@ export default function App() {
       <header className="top">
         <a className="mark" href="#play" onClick={(e) => { e.preventDefault(); go('play') }}>
           <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M12 33h17l-1.5-4c-2-1-3-3-2.5-6l3-4c.5-3-1-6-4-7l-1-3-2 2c-4 1-7 4-7.5 8l3 .5L13 24c0 3 1 5 2.5 5z" fill="currentColor" /></svg>
-          <span>Chess <em>Engine</em></span>
+          <span>Chess Engine</span>
         </a>
-        <nav aria-label="Main">{TABS.map(([k, l, icon]) => <a key={k} href={`#${k}`} aria-current={tab === k ? 'page' : undefined} onClick={(e) => { e.preventDefault(); go(k) }}><Icon name={icon} size={20} /><span>{l}</span>{k === 'zero' && learning && <i className="on-air" role="img" aria-label="training now" />}</a>)}</nav>
+        <nav aria-label="Main">{MENU.map(([k, l, icon]) => <a key={k} className={k === 'zero' ? 'low' : ''} href={`#${k}`} aria-current={(UNDER[tab] || tab) === k ? 'page' : undefined} onClick={(e) => { e.preventDefault(); go(k) }}><Icon name={icon} size={20} /><span>{l}</span>{k === 'zero' && learning && <i className="on-air" role="img" aria-label="training now" />}</a>)}</nav>
         <Settings />
       </header>
       <main key={`${tab}${visit}`} className="view">
@@ -47,9 +49,9 @@ export default function App() {
         {tab === 'puzzles' && <Puzzles />}
         {tab === 'tal' && <Tal onStart={() => go('play')} />}
         {tab === 'openings' && <Openings onStart={() => go('play')} />}
-        {tab === 'review' && <Review given={reviewing} />}
+        {tab === 'review' && <Review given={reviewing} onBack={() => go('games')} />}
         {tab === 'analyse' && <Analyse />}
-        {tab === 'games' && <Games onReview={review} onPlay={() => go('play')} />}
+        {tab === 'games' && <Games onReview={review} onPlay={() => go('play')} onPaste={() => { setReviewing(null); go('review') }} onAnalyse={() => go('analyse')} />}
         {tab === 'zero' && <Zero onPlay={playZero} />}
         {tab === 'engine' && <Engine />}
       </main>

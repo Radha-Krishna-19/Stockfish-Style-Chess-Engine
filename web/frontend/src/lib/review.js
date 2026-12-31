@@ -7,20 +7,23 @@ export function winChance(cp) {
 }
 
 export const LABELS = [
-  { key: 'brilliant', name: 'Sound sacrifice', icon: '!!', color: '#0f7f86', ink: '#fff' },
-  { key: 'brave', name: 'Brave sacrifice', icon: '!?', color: '#c2410c', ink: '#fff' },
-  { key: 'best', name: 'Best', icon: '★', color: '#2f7d4f', ink: '#fff' },
-  { key: 'excellent', name: 'Excellent', icon: '!', color: '#4d7a30', ink: '#fff' },
-  { key: 'good', name: 'Good', icon: '✓', color: '#6b7a2c', ink: '#fff' },
-  { key: 'book', name: 'Book', icon: '≡', color: '#8a6a45', ink: '#fff' },
-  { key: 'inaccuracy', name: 'Inaccuracy', icon: '?!', color: '#e0b93a', ink: '#1a1410' },
-  { key: 'mistake', name: 'Mistake', icon: '?', color: '#e08a35', ink: '#1a1410' },
-  { key: 'blunder', name: 'Blunder', icon: '??', color: '#b3261e', ink: '#fff' },
+  { key: 'brilliant', name: 'Brilliant', color: '#25a898' },
+  { key: 'great', name: 'Great', color: '#5f8fc0' },
+  { key: 'brave', name: 'Brave sacrifice', color: '#d0653a' },
+  { key: 'best', name: 'Best', color: '#7da552' },
+  { key: 'excellent', name: 'Excellent', color: '#7da552' },
+  { key: 'good', name: 'Good', color: '#8aa477' },
+  { key: 'book', name: 'Book', color: '#ad8762' },
+  { key: 'forced', name: 'Forced', color: '#8d8a84' },
+  { key: 'inaccuracy', name: 'Inaccuracy', color: '#dfae33' },
+  { key: 'mistake', name: 'Mistake', color: '#e08b3c' },
+  { key: 'miss', name: 'Miss', color: '#dd6c62' },
+  { key: 'blunder', name: 'Blunder', color: '#cc4035' },
 ]
 export const LABEL = Object.fromEntries(LABELS.map((l) => [l.key, l]))
-// Good moves are the normal case, so only these are marked on the board and scoresheet.
-export const isNotable = (key) => ['brilliant', 'brave', 'inaccuracy', 'mistake', 'blunder'].includes(key)
-export const isBad = (key) => key === 'mistake' || key === 'blunder'
+// Good moves are the normal case, so only these are marked on the scoresheet. The board shows them all.
+export const isNotable = (key) => ['brilliant', 'great', 'brave', 'inaccuracy', 'mistake', 'miss', 'blunder'].includes(key)
+export const isBad = (key) => ['mistake', 'miss', 'blunder'].includes(key)
 
 // Per-move accuracy from win-chance loss (Lichess formula).
 export const moveAccuracy = (loss) => Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669))

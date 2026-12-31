@@ -161,7 +161,7 @@ transposition table). `tests/test_search.py` checks the search finds a back-rank
 takes a free queen, avoids stalemating a won position and respects its time limit.
 
 ```
-python -m pytest -q          # 143 tests, about 40 seconds
+python -m pytest -q          # 144 tests, about 40 seconds
 ```
 
 Measured on one cloud CPU core: about 15,000 to 20,000 search nodes a second, roughly twice
@@ -294,9 +294,7 @@ GPL software. What comes from others:
 | Maia networks | McIlroy-Young, Sen, Kleinberg, Anderson | GPL-3.0 |
 | Stockfish, stockfish.js | the Stockfish developers; Nathan Rugg | GPL-3.0 |
 | Chessground, the board | Lichess | GPL-3.0-or-later |
-| Pieces: Merida | Armando Hernandez Marroquin | GPL-2.0-or-later |
-| Pieces: Cburnett | Colin M.L. Burnett | GPL-2.0-or-later |
-| Pieces: Modern (mpchess) | Maxime Chupin | GPL-3.0-or-later |
+| Pieces: Maestro (from Lichess) | sadsnake1 | CC BY-NC-SA 4.0: free to use and share with credit, not for sale |
 | Sounds | Kenney, kenney.nl | CC0 |
 | Opponents' faces | [Personas](https://personas.draftbit.com/) by Draftbit, drawn with DiceBear | CC BY 4.0 |
 | Puzzles | Lichess, via [M. Cognetta's set](https://github.com/mcognetta/lichess-combined-puzzle-game-db) | CC0 |

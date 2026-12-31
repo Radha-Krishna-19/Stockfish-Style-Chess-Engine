@@ -3,6 +3,7 @@ import { Chessground } from 'chessground'
 import 'chessground/assets/chessground.base.css'
 import { moveFor, START_FEN } from '../lib/game'
 import { LABEL } from '../lib/review'
+import Sign from './Sign'
 import { useStored } from '../lib/store'
 import { BOARDS, LOOK, pieceSrc } from '../lib/theme'
 
@@ -11,10 +12,10 @@ const full = { w: 'white', b: 'black' }
 const pair = (uci) => (uci ? [uci.slice(0, 2), uci.slice(2, 4)] : undefined)
 
 export const useLook = () => {
-  const [look, setLook] = useStored('look2', LOOK)
-  return [{ board: BOARDS[look.board] ? look.board : LOOK.board, pieces: look.pieces }, setLook]
+  const [look, setLook] = useStored('look3', LOOK)
+  return [{ board: BOARDS[look.board] ? look.board : LOOK.board }, setLook]
 }
-const skin = (look) => ({ className: `cg-wrap set-${look.pieces}`, style: { '--light': BOARDS[look.board].light, '--dark': BOARDS[look.board].dark } })
+const skin = (look) => ({ className: 'cg-wrap', style: { '--light': BOARDS[look.board].light, '--dark': BOARDS[look.board].dark } })
 
 /**
  * The board Lichess uses (Chessground), fed by React.
@@ -59,17 +60,20 @@ export default function Board({ fen, orientation = 'white', legal = NONE, canMov
 
   useEffect(() => { setPromo(null) }, [fen])
   const shapes = JSON.stringify(arrows)
+  // the newest signed move colours its own two squares
+  const top = badges.find((b) => lastMove && b.square === lastMove.slice(2, 4))
+  const tints = JSON.stringify(top ? pair(lastMove).map((s) => [s, `sign-${top.label}`]) : [])
   useEffect(() => {
     if (!premove && cg.current.state.premovable.current) cg.current.cancelPremove()
     cg.current.set({
       fen: fen || START_FEN, orientation, turnColor: turn || 'white', check: inCheck ? turn : false, lastMove: pair(lastMove),
-      highlight: { custom: new Map(Object.keys(marks || {}).map((s) => [s, 'pointed'])) },
+      highlight: { custom: new Map([...JSON.parse(tints), ...Object.keys(marks || {}).map((s) => [s, 'pointed'])]) },
       movable: { color: mover, dests: premoveFor ? new Map() : dests },
       premovable: { enabled: Boolean(premoveFor) },
       drawable: { autoShapes: JSON.parse(shapes).map((a) => ({ orig: a.startSquare, dest: a.endSquare, brush: a.kind || 'green' })) },
     })
     if (!lastMove) cg.current.set({ lastMove: [] })
-  }, [fen, orientation, turn, inCheck, lastMove, marks, mover, dests, premoveFor, premove, shapes, again])
+  }, [fen, orientation, turn, inCheck, lastMove, marks, mover, dests, premoveFor, premove, shapes, tints, again])
 
   const at = (square) => {
     const f = square.charCodeAt(0) - 97, r = Number(square[1]) - 1
@@ -82,14 +86,14 @@ export default function Board({ fen, orientation = 'white', legal = NONE, canMov
       <div ref={el} className={`${className} manipulable`} style={style} />
       {badges.map((b) => {
         const l = LABEL[b.label]
-        return <span key={b.key} className={`sq-badge ${b.square[1] === (orientation === 'white' ? '8' : '1') ? 'edge-t' : ''} ${b.square[0] === (orientation === 'white' ? 'h' : 'a') ? 'edge-r' : ''}`} style={{ ...at(b.square), background: l.color, color: l.ink }} role="img" aria-label={l.name}>{l.icon}</span>
+        return <span key={b.key} className={`sq-badge s-${b.label} ${b.square[1] === (orientation === 'white' ? '8' : '1') ? 'edge-t' : ''} ${b.square[0] === (orientation === 'white' ? 'h' : 'a') ? 'edge-r' : ''}`} style={{ ...at(b.square), '--sign': l.color }} role="img" aria-label={l.name}><Sign label={b.label} />{b.label === 'brilliant' && <span className="sparks">{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <i key={i} style={{ '--i': i }} />)}</span>}</span>
       })}
       {promo && (
         <div className="promo-back" onClick={() => { setPromo(null); setAgain((n) => n + 1) }}>
           <div className={`promo ${(promo.to[1] === '8') === (orientation === 'white') ? '' : 'low'}`} style={{ left: `calc(${at(promo.to).left} - 12.5%)` }} role="dialog" aria-label="Promote pawn to">
             {['q', 'n', 'r', 'b'].map((p) => (
               <button key={p} autoFocus={p === 'q'} onClick={(e) => { e.stopPropagation(); onMove?.(promo.from + promo.to + p); setPromo(null) }} aria-label={{ q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight' }[p]}>
-                <img src={pieceSrc(look.pieces, side + p.toUpperCase())} alt="" />
+                <img src={pieceSrc(side + p.toUpperCase())} alt="" />
               </button>
             ))}
           </div>

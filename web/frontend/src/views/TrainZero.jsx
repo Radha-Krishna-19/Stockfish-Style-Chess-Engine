@@ -76,8 +76,8 @@ export default function TrainZero({ tabs, onMeasured }) {
         ) : (
           <>
             <div>
-              <h1 className="side-title">Zero teaches <em>itself</em></h1>
-              <p>It knows the rules and nothing else. Press the button and it plays hundreds of games against itself, here, and learns from who won.</p>
+              <h1 className="side-title">Train Zero</h1>
+              <p>It learns by playing itself.</p>
             </div>
             {phase === 'done' && <p className="hint">Training finished. {s.rounds} new {s.rounds === 1 ? 'round' : 'rounds'} learned.</p>}
             {phase === 'stopped' && s.rounds > 0 && <p className="hint">Stopped. {s.rounds} finished {s.rounds === 1 ? 'round is' : 'rounds are'} saved, and the next training carries on from there.</p>}
@@ -87,8 +87,8 @@ export default function TrainZero({ tabs, onMeasured }) {
               <>
                 <div><span className="label" id="t-len">Train for</span>
                   <div className="seg" role="group" aria-labelledby="t-len">{LENGTHS.map(([m, l]) => <button key={m} aria-pressed={minutes === m} onClick={() => setMinutes(m)}>{l}</button>)}</div></div>
-                <button className="cta big" disabled={asked === 'start'} onClick={start}><Icon name="play" size={20} />&nbsp; {asked === 'start' ? 'Starting…' : 'Start training'}</button>
-                <p className="muted small">It uses most of your processor, so the fan may spin up and the bots may think a little slower. Keep the laptop plugged in and awake for long runs.</p>
+                <button className="go big" disabled={asked === 'start'} onClick={start}><Icon name="play" size={20} />&nbsp; {asked === 'start' ? 'Starting…' : 'Start training'}</button>
+                <p className="muted small">Uses most of your processor. Keep the laptop plugged in.</p>
               </>
             ) : <p className="muted">Training runs only on the computer that hosts this app. Download the project to teach your own Zero.</p>}
           </>

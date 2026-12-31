@@ -34,7 +34,25 @@ def test_morphys_queen_sacrifice_is_sound():
 
 def test_missing_a_forced_mate_says_so():
     r = judged(OPERA_END, "Qxe6+")
-    assert r["label"] == "blunder" and "Qb8+" in r["text"]
+    assert r["label"] == "miss" and "Qb8+" in r["text"]
+
+
+def given(sans, san, lines, score):
+    b = after(sans)
+    m = openings._parse_san(b, san)
+    an = coach.Given(b, [(openings._parse_san(b, s).uci(), cp, []) for s, cp in lines], 20)
+    an.played(m, score)
+    return coach.review(b, m, an, 0)["label"]
+
+
+def test_the_signs_great_miss_forced_and_plain_best():
+    quiet = "e4 e5 Nf3 Nc6"
+    assert given(quiet, "Bb5", [("Bb5", 40), ("Bc4", 30)], 40) == "best"
+    assert given(quiet, "Bb5", [("Bb5", 40), ("Bc4", -200)], 40) == "great"          # the only move that holds
+    assert given(quiet, "Bc4", [("Bb5", 400), ("d4", 300)], 20) == "miss"            # a win was there
+    assert given(quiet, "Bc4", [("Bb5", 40), ("d4", 30)], -400) == "blunder"
+    assert given("e4 e5 Nf3 Nc6 Bb5 a6 Bxc6", "dxc6", [("dxc6", 0), ("bxc6", -200)], 0) == "best"   # only taking back
+    assert given("e4 f6 Qh5+", "g6", [("g6", -60)], -60) == "forced"
 
 
 def test_giving_a_bishop_away_is_not_praised():

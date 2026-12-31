@@ -77,11 +77,11 @@ export default function Analyse() {
                 <button className="cta" disabled={!an?.best} onClick={() => play(an.best)}>Play the best move</button>
                 <label className="think">Think for <select value={think} onChange={(e) => setThink(Number(e.target.value))}>{[[1000, '1 s'], [2000, '2 s'], [5000, '5 s'], [15000, '15 s']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
               </div>
-              {an && <p className="muted small">Stockfish, {an.depth} half-moves deep, {an.nodes.toLocaleString('en-IN')} positions</p>}
+              {an && <p className="muted small">Stockfish, depth {an.depth}</p>}
             </>
           )}
         </div>
-        <Moves sans={pos?.san || []} ply={cursor} onPick={step} empty="Move pieces for either side. The engine judges every position." />
+        <Moves sans={pos?.san || []} ply={cursor} onPick={step} empty="Move any piece." />
         <div className="fen">
           <label className="label" htmlFor="fen">Set up a position (FEN)</label>
           <div className="fen-row"><input id="fen" value={fenInput} onChange={(e) => setFenInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && load()} placeholder="Paste a FEN" spellCheck="false" />

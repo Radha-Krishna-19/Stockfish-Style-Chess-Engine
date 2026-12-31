@@ -29,33 +29,24 @@ export default function Engine() {
     try { const a = await analyse({ moves: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4'], movetime_ms: 2000 }); setBench(a) } finally { setBusy(false) }
   }
   return (
-    <section className="page">
-      <div>
-        <h1>Inside the <em>engine</em></h1>
-        <p className="lead">The rules, the search, the coach's words and Zero are written from scratch in Python, without a chess library. For play at full speed two open-source engines help out: Maia, who plays like a person, and Stockfish, who does the coach's calculating.</p>
-      </div>
-      <ol className="parts">{PARTS.map(([t, d]) => <li key={t}><b>{t}</b><p>{d}</p></li>)}</ol>
-      <div className="engine-grid">
-        <div>
-          <h2>Perft: is every rule right?</h2>
-          <p className="muted small">Perft counts every legal move sequence to a fixed depth. These are the published numbers for six standard test positions; the engine's test suite checks it reproduces every one exactly.</p>
+    <section className="page mid">
+      <header><h1>About</h1><p className="lead">A chess engine in Python, with Maia for human play and Stockfish for analysis.</p></header>
+      <div className="folds">
+        {PARTS.map(([t, d]) => <details key={t}><summary>{t}</summary><p>{d}</p></details>)}
+        <details><summary>Are the rules right?</summary>
+          <p>These are published counts of every legal line from six test positions. The tests check that the engine gets each one exactly.</p>
           <table className="perft"><thead><tr><th>Position</th><th>Depth</th><th>Positions</th></tr></thead>
-            <tbody>{PERFT.flatMap(([n, rows]) => rows.map(([d, c], i) => <tr key={n + d}><td>{i ? '' : n}</td><td>{d}</td><td>{c.toLocaleString('en-IN')}</td></tr>))}</tbody></table>
-        </div>
-        <div>
-          <h2>Speed, measured now</h2>
-          <p className="muted small">Runs a two-second search on this server, from the Italian Game.</p>
-          <button className="cta" onClick={run} disabled={busy}>{busy ? 'Searching…' : 'Run the benchmark'}</button>
+            <tbody>{PERFT.flatMap(([n, rows]) => rows.map(([d, c], i) => <tr key={n + d}><td>{i ? '' : n}</td><td>{d}</td><td>{c.toLocaleString('en-IN')}</td></tr>))}</tbody></table></details>
+        <details><summary>How fast is it?</summary>
+          <p>The Python engine searches thousands of positions a second. Stockfish, in C++, searches millions.</p>
+          <button className="go" onClick={run} disabled={busy}>{busy ? 'Searching…' : 'Measure it'}</button>
           {bench && (
             <dl className="bench">
-              <div><dt>Positions searched</dt><dd>{bench.nodes.toLocaleString('en-IN')}</dd></div>
-              <div><dt>Speed</dt><dd>{Math.round(bench.nodes / Math.max(0.001, bench.ms / 1000)).toLocaleString('en-IN')} / s</dd></div>
-              <div><dt>Depth reached</dt><dd>{bench.depth} moves</dd></div>
+              <div><dt>Positions</dt><dd>{bench.nodes.toLocaleString('en-IN')}</dd></div>
+              <div><dt>Per second</dt><dd>{Math.round(bench.nodes / Math.max(0.001, bench.ms / 1000)).toLocaleString('en-IN')}</dd></div>
+              <div><dt>Depth</dt><dd>{bench.depth}</dd></div>
               <div><dt>Best move</dt><dd>{bench.best_san}</dd></div>
-            </dl>
-          )}
-          <p className="muted small">Stockfish searches millions of positions a second in optimised C++; a Python engine reaches thousands. The search ideas are the same, but the speed is not, which is why the coach now asks Stockfish.</p>
-        </div>
+            </dl>)}</details>
       </div>
     </section>
   )
