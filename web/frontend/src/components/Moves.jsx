@@ -1,19 +1,29 @@
-import { useEffect, useRef } from 'react'
+import { Fragment, useEffect, useRef } from 'react'
 import { LABEL, isNotable } from '../lib/review'
 import Sign from './Sign'
 
-/** The scoresheet. Click any move to see that position; `ply` counts moves already made. */
-export default function Moves({ sans, reviews = [], ply, onPick, empty = 'Moves appear here.' }) {
+/** The scoresheet. Click any move to see that position; `ply` counts moves already made. `branch` is a line being tried out. */
+export default function Moves({ sans, reviews = [], ply, onPick, branch, empty = 'Moves appear here.' }) {
   const box = useRef(null)
+  // the list stays where it is; it moves only when the current move is out of sight, and only just enough
   useEffect(() => {
-    const el = box.current?.querySelector('.cur')
-    if (el) { const b = box.current; const top = el.offsetTop - b.offsetTop; if (top < b.scrollTop || top + el.offsetHeight > b.scrollTop + b.clientHeight) b.scrollTop = top - b.clientHeight / 2 }
-  }, [ply, sans.length])
+    const b = box.current, el = b?.querySelector('.cur')
+    if (!el) { if (b && ply === 0) b.scrollTop = 0; return }
+    const top = el.offsetTop, end = top + el.offsetHeight
+    if (top < b.scrollTop) b.scrollTop = top - 2
+    else if (end > b.scrollTop + b.clientHeight) b.scrollTop = end - b.clientHeight + 2
+  }, [ply, sans.length, branch?.at, branch?.from, branch?.sans.length])
+  const lastRow = sans.length ? sans.length - 1 - ((sans.length - 1) % 2) : 0
+  const tried = (i) => branch && Math.min(branch.from - (branch.from % 2), lastRow) === i && (
+    <li className="branch">{branch.sans.map((s, k) => {
+      const at = branch.from + k
+      return <button key={k} className={branch.at === k + 1 ? 'cur' : ''} onClick={() => branch.onPick(k + 1)}>{(at % 2 === 0 || !k) && <span className="n">{Math.floor(at / 2) + 1}{at % 2 ? '…' : '.'}</span>}{s}</button>
+    })}</li>)
   return (
     <ol className="moves" aria-label="Moves" ref={box}>
       {!sans.length && empty && <li className="muted empty">{empty}</li>}
       {sans.map((_, i) => i % 2 === 0 && (
-        <li key={i}><span className="n">{i / 2 + 1}.</span>
+        <Fragment key={i}><li><span className="n">{i / 2 + 1}.</span>
           {[i, i + 1].map((j) => {
             if (j >= sans.length) return <span key={j} />
             const l = isNotable(reviews[j]?.label) ? LABEL[reviews[j].label] : null
@@ -23,7 +33,7 @@ export default function Moves({ sans, reviews = [], ply, onPick, empty = 'Moves 
               </button>
             )
           })}
-        </li>
+        </li>{tried(i)}</Fragment>
       ))}
     </ol>
   )

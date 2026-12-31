@@ -145,6 +145,13 @@ cg-board square.current-premove, cg-board square.premove-dest { background: rgba
 .side-title { font-size: 24px; margin-bottom: 6px; }
 /* one line at a time, and nothing at all when there is nothing to say */
 .say { padding: 12px 14px; border-radius: 6px; background: var(--paper); color: #2b2b28; font-size: 15.5px; line-height: 1.42; --dim: #6a6965; --red: #b3261e; animation: rise .2s var(--out); }
+.review-top { display: grid; gap: 10px; align-content: start; height: 146px; flex: none; }
+.trying { display: grid; gap: 6px; height: 134px; align-content: start; overflow: hidden; } .trying header { display: flex; align-items: center; gap: 10px; min-height: 36px; } .trying header b { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; } .trying header button { margin-left: auto; min-height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--raise); color: var(--text); font-weight: 600; font-size: 14px; } .trying header button:hover { background: var(--raise-2); }
+.cg-wrap svg.cg-shapes { opacity: .72; }
+.trying .lines span { white-space: nowrap; } .trying .lines button { padding: 4px 6px; }
+.progress.done { visibility: hidden; }
+.moves li.branch { display: flex; flex-wrap: wrap; gap: 0 2px; margin: 2px 14px 4px 44px; padding: 2px 4px; border-radius: 6px; background: var(--deep); } .branch .n { padding: 0; font-weight: 500; } .branch button { min-height: 28px; font-size: 14px; font-weight: 500; gap: 4px; }
+.say-slot { min-height: 91px; } .say .comment { max-height: 67px; overflow: auto; }
 .comment { display: grid; grid-template-columns: 24px 1fr; gap: 10px; } .off-line { display: grid; gap: 10px; } .off-line .row button:not(.go) { background: #e9e8e5; color: inherit; }
 .whisper { display: flex; align-items: center; gap: 8px; font-weight: 700; color: #b8450f; }
 .verdict { display: grid; gap: 4px; }
@@ -335,7 +342,7 @@ h1, h2, .scores b, .tally b, .bench dd { font-variant-numeric: lining-nums; }
   .evalbar { width: 100%; height: 12px; margin: 0; } .evalbar-gap { display: none; }
   .evalbar-white { transform: translateX(calc(-100% + var(--share))); } .evalbar.flip .evalbar-white { transform: translateX(calc(-100% + var(--share))); }
   .evalbar .w, .evalbar .b, .evalbar.flip .w, .evalbar.flip .b { inset: 0 auto 0 6px; font-size: 9.5px; line-height: 12px; } .evalbar .b, .evalbar.flip .b { left: auto; right: 6px; }
-  .side { height: auto; overflow: visible; padding-bottom: 14px; } .coach { overflow: visible; } .moves { flex: none !important; max-height: 220px; }
+  .say-slot { min-height: 0; } .side { height: auto; overflow: visible; padding-bottom: 14px; } .coach { overflow: visible; } .moves { flex: none !important; max-height: 220px; }
   .play .side:not(.setup) { padding-bottom: 14px; } .side.setup .start, .solve-foot { position: sticky; bottom: 0; z-index: 2; background: var(--deep); } .roster, .setup-form, .solve { overflow: visible; } .stage:has(.hero) .board-col { display: none; } .start-row { flex-wrap: wrap; } .start-row > select, .pair { flex: 1 1 100%; order: 3; } .start-row .switch { margin-left: auto; }
   .setup-form .picker-list { height: 300px; } .tal-cards { grid-template-columns: 1fr; } .tal-cards > * { grid-template-columns: 120px 1fr; column-gap: 0; padding: 0; align-content: center; } .tal-cards .pic { grid-row: 1 / span 4; } .tal-cards h2 { margin-top: 8px; } .tal { min-width: 0; } .stacks { margin: 0; }
   .game-list button { grid-template-columns: 42px 1fr auto 28px; } .game-list time { display: none; } .tally { gap: 12px 28px; }

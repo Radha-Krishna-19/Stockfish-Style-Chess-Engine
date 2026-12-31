@@ -14,6 +14,7 @@ import { sound, soundFor } from '../lib/sound'
 import { coverage, metAt, read, saveGame, saveMet, saveMistake, useStored, write } from '../lib/store'
 import { fileTal, sacrificesOf } from '../lib/tal'
 import Setup from './Setup'
+import { useWheel } from '../lib/wheel'
 
 
 const other = (side) => (side === 'white' ? 'black' : 'white')
@@ -168,7 +169,9 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
   }
   const playOn = () => { setWarn(null); setResume((r) => r + 1) }
   const resign = () => { setAsking(false); setWarn(null); setThinking(false); sound('end'); patch(() => ({ ended: { text: 'by resignation', winner: other(human) } })); setResume((r) => r + 1) }
-  const go = (ply) => { setDraw(null); setView(ply >= n ? null : Math.max(0, ply)) }
+  // looking back keeps the coach's space as tall as it was, so the list under it does not jump
+  const slot = useRef(null), [tall, setTall] = useState(0)
+  const go = (ply) => { if (view === null) setTall(slot.current?.offsetHeight || 0); setDraw(null); setView(ply >= n ? null : Math.max(0, ply)) }
   useEffect(() => {
     const k = (e) => {
       if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return
@@ -178,6 +181,8 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
     }
     addEventListener('keydown', k); return () => removeEventListener('keydown', k)
   })
+
+  const stage = useWheel((d) => go((view ?? n) + d))
 
   // ------------------------------------------------------------------- drawing
   const live = view === null
@@ -232,7 +237,7 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
   const how = g.ended ? g.ended.text : resultText(pos?.result, pos?.winner).replace(/^Checkmate.*/, 'by checkmate').replace(/^Draw(:| by)? /, (m) => (m.includes('by') ? 'by ' : '')).replace(/\.$/, '')
 
   return (
-    <section className="stage play">
+    <section className="stage play" ref={stage}>
       <Keys map={{ h: hint }} />
       {coached && !tal ? <EvalBar cp={score} orientation={orientation} label={formatScore(score)} /> : <span className="evalbar-gap" />}
       <div className="board-col">
@@ -260,7 +265,7 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
           <span className="opening">{pos?.opening || (tal ? 'Tal game' : n ? '' : 'New game')}</span>
           {learned?.known > 0 && <span className="muted small"><b>{learned.met}</b> of {learned.known} replies met</span>}
         </header>
-        {say && <div className="say" aria-live="polite">{say}</div>}
+        {(say || (coached && !tal) || (!live && tall > 0)) && <div className="say-slot" ref={slot} style={live ? undefined : { minHeight: tall }}>{say && <div className="say" aria-live="polite">{say}</div>}</div>}
         <Moves sans={(pos?.san || []).slice(0, n)} reviews={coached || ended ? rows : NONE} ply={ply} onPick={go} empty="" />
         <div className="steps">
           <button onClick={() => go(0)} disabled={ply === 0} aria-label="First move"><Icon name="first" size={20} /></button>

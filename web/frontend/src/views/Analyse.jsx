@@ -6,6 +6,7 @@ import { coachWords, positionOf } from '../lib/api'
 import { think as search } from '../lib/coach'
 import { formatScore, resultText, START_FEN } from '../lib/game'
 import { useStored } from '../lib/store'
+import { useSteady, useWheel } from '../lib/wheel'
 
 const NONE = []
 export default function Analyse() {
@@ -43,6 +44,7 @@ export default function Analyse() {
     const k = (e) => { if (/INPUT|SELECT/.test(e.target.tagName)) return; if (e.key === 'ArrowLeft') step(cursor - 1); else if (e.key === 'ArrowRight') step(cursor + 1); else return; e.preventDefault() }
     addEventListener('keydown', k); return () => removeEventListener('keydown', k)
   })
+  const stage = useWheel((d) => step(cursor + d)), text = useSteady()
   const play = (uci) => setS({ root, moves: [...moves.slice(0, cursor), uci], cursor: cursor + 1 })
   const reset = (fen) => setS({ root: fen, moves: [], cursor: 0 })
   const load = async () => { try { await positionOf({ fen: fenInput.trim() }); reset(fenInput.trim()); setFenInput('') } catch (e) { setError(e.message) } }
@@ -50,7 +52,7 @@ export default function Analyse() {
   const result = here?.result
 
   return (
-    <section className="stage">
+    <section className="stage" ref={stage}>
       <EvalBar cp={an?.score_cp ?? null} orientation={flip ? 'black' : 'white'} label={an ? formatScore(an.score_cp) : '…'} />
       <div className="board-col">
         <Board id="analyse" fen={here ? here.fen : root} orientation={flip ? 'black' : 'white'} legal={here ? here.legal : NONE} turn={here?.turn}
@@ -65,7 +67,7 @@ export default function Analyse() {
       </div>
       <aside className="side">
         <header className="side-head"><span className="opening">{here?.opening || 'Analysis board'}</span></header>
-        <div className="coach">
+        <div className="coach" ref={text}>
           {error && <p className="error">{error}</p>}
           {result ? <h2>{resultText(result, here.winner)}</h2> : (
             <>

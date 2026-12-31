@@ -5,6 +5,7 @@ import Moves from '../components/Moves'
 import { zeroInfo, zeroMove } from '../lib/api'
 import { resultText, START_FEN } from '../lib/game'
 import TrainZero from './TrainZero'
+import { useSteady, useWheel } from '../lib/wheel'
 
 const nice = (n) => n.toLocaleString('en-IN')
 
@@ -68,10 +69,11 @@ function Versions({ tabs, gens, onPlay }) {
   const latest = gens.at(-1)
   const ply = Math.min(view ?? moves.length, moves.length)
   const frame = frames[ply]
+  const stage = useWheel((d) => { const to = Math.max(0, ply + d); setView(to >= moves.length ? null : to) }), text = useSteady()
   const label = (g) => (g.gen === 0 ? 'Before any training' : `Generation ${g.gen}, after ${nice(g.games)} games`)
   const name = (g) => (g === 0 ? 'Untrained' : `Gen ${g}`)
   return (
-      <section className="stage">
+      <section className="stage" ref={stage}>
         <EvalBar cp={frame.value === undefined ? 0 : frame.value * 800} label={frame.value === undefined ? '0' : `${Math.round((frame.value + 1) * 50)}`} />
         <div className="board-col">
           <div className="player"><span className="swatch black" /><b>{latest ? name(who.black) : 'Zero'}</b></div>
@@ -85,7 +87,7 @@ function Versions({ tabs, gens, onPlay }) {
               <div className="versus">
                 {['white', 'black'].map((s) => <label key={s}><span className={`swatch ${s}`} /><span className="label">{s}</span><select value={who[s] ?? ''} onChange={(e) => pick(s, e.target.value)}>{gens.map((g) => <option key={g.gen} value={g.gen}>{label(g)}</option>)}</select></label>)}
               </div>
-              <div className="coach" aria-live="polite">
+              <div className="coach" aria-live="polite" ref={text}>
                 {last.result && view === null ? <h2>{resultText(last.result, last.winner)}</h2>
                   : frame.considered ? <><p className="muted small">{name(ply % 2 ? who.white : who.black)} weighed these moves</p><ul className="bars thin">{frame.considered.map((c) => <li key={c.uci}><span>{c.san}</span><span className="muted small">{Math.round(c.share * 100)}%</span><i><u style={{ width: `${c.share * 100}%` }} /></i></li>)}</ul></>
                     : <p className="muted">Pick two versions and press Watch. The early one barely knows what a queen is for.</p>}
