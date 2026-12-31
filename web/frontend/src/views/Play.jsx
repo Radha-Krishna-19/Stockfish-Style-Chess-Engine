@@ -9,10 +9,11 @@ import { judge, scoutBest, study, wake } from '../lib/coach'
 import { applyUci, captured, moveFor, resultText, START_FEN } from '../lib/game'
 import { glide, useCount } from '../lib/motion'
 import { CLOCKS, rematch } from '../lib/newgame'
-import { find, pause, peerRating, reply } from '../lib/opponents'
+import { find, obvious, pause, peerRating, reply, verify } from '../lib/opponents'
 import { accuracyOf, isBad, isNotable } from '../lib/review'
 import { sound, soundFor } from '../lib/sound'
 import { coverage, metAt, read, saveGame, saveMet, saveMistake, useStored, write } from '../lib/store'
+import { moment, rude, rudest, SHOWS, speak, talks } from '../lib/taunt'
 import { fileTal, sacrificesOf } from '../lib/tal'
 import Setup from './Setup'
 import { useWheel } from '../lib/wheel'
@@ -44,9 +45,10 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
   const [resume, setResume] = useState(0)
   const [asking, setAsking] = useState(false)     // really resign?
   const [card, setCard] = useState(true)          // the result card, until you close it
+  const [says, setSays] = useState(null)          // what the opponent just said
   const [time, setTime] = useState(() => read('clock', { white: 0, black: 0 }))
   const gRef = useRef(g), premoveRef = useRef(null), heard = useRef(g.moves.length), timeRef = useRef(time)
-  const chance = useRef(null)
+  const chance = useRef(null), heardAt = useRef(g.moves.length)
   gRef.current = g; premoveRef.current = premove; timeRef.current = time
 
   const clock = CLOCKS.find((c) => c[0] === g.clockId)
@@ -59,6 +61,17 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
   const over = Boolean(g.ended || (fresh && pos.result))
   const patch = useCallback((f) => setGame((x) => (x && x.id === g.id ? { ...x, ...f(x) } : x)), [g.id, setGame])
   const push = useCallback((uci, options) => patch((x) => ({ moves: [...x.moves, uci], options: options?.length ? { ...x.options, [x.moves.length]: options } : x.options })), [patch])
+
+  const chatty = talks(g), patchRef = useRef(patch)
+  patchRef.current = patch
+  const tell = useCallback((kind, row) => {
+    const x = gRef.current, l = talks(x) && speak(kind, { said: x.said, ply: x.moves.length, row, heard: read('heard', []) })
+    if (!l) return
+    setSays(l.text)
+    write('heard', [...read('heard', []), l.said.used.at(-1)].slice(-45))
+    patchRef.current(() => ({ said: l.said }))
+  }, [])
+  useEffect(() => { if (!says) return undefined; const id = setTimeout(() => setSays(null), 6500); return () => clearTimeout(id) }, [says])
 
   // One step of the game. After your move the opponent starts thinking at once, while the
   // coach checks what you played; its answer only counts if the coach has no objection.
@@ -86,6 +99,7 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
       if (unread && (byYou || done)) {
         judged = await judge({ ...ask, mine: byYou }, signal)
         file(judged)
+        if (byYou && !done) tell(moment({ moves: cur.moves, fens: p.fens, sans: p.san, rows: { ...cur.reviews, [count - 1]: judged }, human }), judged)
         if (byYou) {
           const sac = chance.current?.count === count - 1 ? chance.current : null
           if (isBad(judged.label)) saveMistake({ fen: p.fens[count - 1], bad: judged.san, best: judged.best, bestSan: judged.best_san, why: judged.best_text, label: judged.label, date: Date.now() })
@@ -93,11 +107,21 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
           if (!done && judged.off_line) { setThinking(false); setWarn(judged); ctl.abort(); return }
         }
       }
-      if (done) return
+      if (done) {
+        const w = cur.ended ? cur.ended.winner : p.winner
+        if (count > 1 && !cur.saved) tell(!w ? 'drew' : w === human ? 'lost' : cur.ended?.text === 'by resignation' ? 'resigned' : 'won')
+        return
+      }
+      if (!byYou && count > 1 && heardAt.current !== count) { heardAt.current = count; tell(moment({ moves: cur.moves, fens: p.fens, sans: p.san, rows: cur.reviews, human, showed: cur.showed?.ply === count && cur.showed.kind })) }
       if (answer) {
         const r = await answer
+        if (talks(cur) && (cur.shows || 0) < SHOWS && !(left < 30 && left !== null)) {
+          const tries = rude({ fen: here, legal: p.legal, best: r.move })
+          const pick = tries.length ? rudest(tries, (await verify(cur.moves, tries.map((t) => t.uci), signal)).lines) : null
+          if (pick) { r.move = pick.uci; patch((x) => ({ shows: (x.shows || 0) + 1, showed: { ply: count + 1, kind: pick.kind } })) }
+        }
         // a sacrifice that works gets a moment on the board before the answer comes
-        const rest = Math.max(tal && judged?.label === 'brilliant' ? 1500 : 0, pause({ pace: cur.pace, doubt: r.doubt, ply: count, left }))
+        const rest = Math.max(tal && judged?.label === 'brilliant' ? 1500 : 0, pause({ pace: read('pace', 'human'), doubt: r.doubt, ply: count, left, lesson, easy: obvious(cur.moves, p.legal, p.fens, r.move) }))
         await sleep(Math.max(0, rest - (Date.now() - began)))
         if (signal.aborted) return
         setThinking(false)
@@ -119,6 +143,10 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
     return () => ctl.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [g.moves, resume])
+
+  useEffect(() => { if (!gRef.current.moves.some((_, i) => (i % 2 === 0) === (human === 'white'))) { const id = setTimeout(() => tell('hello'), 700); return () => clearTimeout(id) } return undefined }, [human, tell])
+  const waiting = fresh && !over && pos.turn === human && n > 1
+  useEffect(() => { if (!waiting) return undefined; const id = setTimeout(() => tell('slow'), 60000); return () => clearTimeout(id) }, [waiting, n, tell])
 
   // Clocks. They start once both sides have moved, and stop while the coach is talking.
   const ticking = Boolean(clock[2] && fresh && !over && n >= 2 && !warn)
@@ -160,6 +188,7 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
   const back = () => {
     const keep = Math.max(g.start?.length || 0, n - (warn || pos?.turn !== human ? 1 : 2))
     setWarn(null); setThinking(false); setPremove(null); heard.current = keep
+    tell('undo')
     patch((x) => ({ moves: x.moves.slice(0, keep), reviews: Object.fromEntries(Object.entries(x.reviews).filter(([k]) => Number(k) < keep)) }))
   }
   const playOn = () => { setWarn(null); setResume((r) => r + 1) }
@@ -222,12 +251,12 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
   const tip = myTurn ? guide(look, { foe, youLeft: rows.some((r) => r?.off_line) }) : null
 
   // one press shows the move; the arrow follows if a deeper look finds a better one
-  const hint = () => { if (canHint) setStep(2) }
+  const hint = () => { if (canHint) { if (step < 2) tell('hint'); setStep(2) } }
   const whisper = tal && myTurn && look?.sacrifice?.verdict === 'sound'
 
   const person = (side) => (
     <Player side={side} who={side === human ? YOU : bot} lost={lost.lost[other(side)]} lead={side === 'white' ? lost.lead : -lost.lead}
-      time={clock[2] ? time[side] : null} active={fresh && pos.turn === side && !over} thinking={thinking && side !== human} />
+      time={clock[2] ? time[side] : null} active={fresh && pos.turn === side && !over} thinking={thinking && side !== human} says={chatty && side !== human ? says : null} />
   )
   const ended = over && live && fresh
   const say = error ? <p className="error">{error} <button className="text" onClick={() => setResume((r) => r + 1)}>Try again</button></p>

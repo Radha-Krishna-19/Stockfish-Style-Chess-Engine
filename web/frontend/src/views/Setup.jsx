@@ -9,7 +9,7 @@ import { find, MAX, MIN, STEP } from '../lib/opponents'
 import { useStored } from '../lib/store'
 import { pieceSrc } from '../lib/theme'
 
-const FIRST = { kind: 'elo', elo: 1200, human: 'white', clockId: 'none' }
+const FIRST = { kind: 'elo', elo: 1200, human: 'white', clockId: 'none', talk: true }
 
 export function Sides({ value, onPick }) {
   const [look] = useLook()
@@ -49,6 +49,7 @@ export default function Setup() {
               <p className="level" key={bot.level}>{bot.level}</p>
               <Elo value={s.elo} onChange={(elo) => set({ elo })} />
               <div className="elo-ends"><span>{MIN}</span><span>Max</span></div>
+              <label className="switch wide">Trash talk<input type="checkbox" checked={s.talk !== false} onChange={(e) => set({ talk: e.target.checked })} /><i /></label>
             </>
           ) : <><div className="elo-row"><output>{bot.name}</output></div><p className="level">{bot.level}</p></>}
         </div>
@@ -57,7 +58,7 @@ export default function Setup() {
             <Sides value={s.human} onPick={(v) => set({ human: v })} />
             <select aria-label="Clock" value={s.clockId} onChange={(e) => set({ clockId: e.target.value })}>{CLOCKS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
           </div>
-          <button className="go big" onClick={() => glide(() => newGame({ bot: bot.id, human: s.human, clockId: s.clockId, mode: 'play' }))}>Play</button>
+          <button className="go big" onClick={() => glide(() => newGame({ bot: bot.id, human: s.human, clockId: s.clockId, mode: 'play', talk: s.talk !== false }))}>Play</button>
         </div>
       </aside>
     </section>

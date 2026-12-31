@@ -98,9 +98,20 @@ export async function reply(o, { moves, recent, lesson, left }, signal) {
   return { move, doubt: 0.4 }
 }
 
-/** How long a person would take, in ms: at once when it is obvious, longer when it is not. */
-export function pause({ pace, doubt = 0.3, ply, left }, rnd = Math.random()) {
+/** Check a few moves at full strength. */
+export const verify = (moves, only, signal) => helper().search({ moves, nodes: 60000, lines: only.length, only, signal, options: { UCI_LimitStrength: false } })
+
+/** How long a person would take, in ms: a second for the obvious, a few for a real choice, now and then a long think. */
+export function pause({ pace, doubt = 0.3, ply, left, easy = false, lesson = false }, rnd = Math.random()) {
   if (pace === 'fast') return 150
-  const ms = ply < 10 || doubt < 0.12 ? 500 + rnd * 500 : 600 + doubt * 3200 * (0.5 + rnd)
-  return left ? Math.min(ms, left * 30) : ms
+  if (lesson) return 500 + rnd * 400
+  const ms = easy ? 700 + rnd * 800
+    : ply < 8 ? 900 + rnd * 1300
+      : 1400 + (rnd * rnd * 4200 + (rnd > 0.92 ? 2500 : 0)) * (0.5 + doubt)
+  return Math.min(ms, 9000, left ? left * 30 : Infinity)
+}
+/** A move nobody thinks about: the only one, or taking straight back. */
+export const obvious = (moves, legal, fens, move) => {
+  const n = moves.length, sq = move.slice(2, 4), count = (f) => f.split(' ')[0].replace(/[^a-z]/gi, '').length
+  return legal.length === 1 || (n > 1 && moves[n - 1].slice(2, 4) === sq && count(fens[n]) < count(fens[n - 1]))
 }
