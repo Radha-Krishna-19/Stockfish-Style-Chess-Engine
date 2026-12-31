@@ -216,9 +216,9 @@ function Game({ g, setGame, bot, onReview, onAnalyse, onNew, onAgain }) {
   const myTurn = fresh && live && pos.turn === human && !over && !warn
   const lines = useLines(g.moves.slice(0, ply), !tal && Boolean(help.lines || help.best || help.bar) && !(over && live))
   const toMove = ply % 2 ? 'black' : 'white'
+  const hinted = step > 1 && myTurn ? look?.lesson?.next?.[0]?.uci || (scouted?.key === n ? scouted.uci : null) : null
   if (help.best && lines?.[0] && !hinted && (!live || toMove === human)) arrows.push(arrow(lines[0].uci, 'best'))
   if (help.threats && myTurn && look?.threat?.uci) arrows.push(arrow(look.threat.uci, 'threat'))
-  const hinted = step > 1 && myTurn ? look?.lesson?.next?.[0]?.uci || (scouted?.key === n ? scouted.uci : null) : null
   if (hinted) arrows.push(arrow(hinted, 'best'))
   if (draw?.move) arrows.push(arrow(draw.move, 'best'))
   const marks = useMemo(() => (draw?.square ? { [draw.square]: true } : undefined), [draw?.square])

@@ -82,7 +82,7 @@ export default function Board({ fen, orientation = 'white', legal = NONE, canMov
           },
         },
       },
-      drawable: { eraseOnClick: true, onChange: (l) => setDrawn(l) },
+      drawable: { eraseOnClick: true, onChange: (l) => setDrawn([...l]) },
       premovable: { events: { set: (from, to) => now.current.onPremove?.({ from, to }), unset: () => now.current.onPremove?.(null) } },
     })
     opened = true
@@ -111,6 +111,7 @@ export default function Board({ fen, orientation = 'white', legal = NONE, canMov
       highlight: { custom: new Map([...JSON.parse(tints), ...Object.keys(marks || {}).map((s) => [s, 'pointed']), ...drawn.filter((d) => !d.dest).map((d) => [d.orig, 'drawn'])]) },
       movable: { color: mover, dests: premoveFor ? new Map() : dests },
       premovable: { enabled: Boolean(premoveFor) },
+      drawable: { shapes: [...drawn] },          // setting a position would otherwise wipe what you drew
     })
     if (!lastMove) cg.current.set({ lastMove: [] })
     if (turned && !opening && !calm()) requestAnimationFrame(() => { const b = el.current?.querySelector('cg-board'); if (b) turnAround(b) })
