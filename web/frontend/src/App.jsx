@@ -58,7 +58,7 @@ export default function App() {
     <div className="app">
       <header className="top">
         <a className="mark" href="#play" onClick={(e) => { e.preventDefault(); go('play') }}>
-          <svg viewBox="8.5 9 24 24" aria-hidden="true"><path d="M12 33h17l-1.5-4c-2-1-3-3-2.5-6l3-4c.5-3-1-6-4-7l-1-3-2 2c-4 1-7 4-7.5 8l3 .5L13 24c0 3 1 5 2.5 5z" fill="currentColor" /></svg>
+          <svg viewBox="3 4 24 24" aria-hidden="true"><path d="M8.500 27.500h15.500v-1.500c0-1-.5-1.800-1.300-2.200.9-7.300-.7-14.900-8.700-16.500L12.500 4.300l-1.300 3.300c-1.600 1-2.600 2.600-3.200 4.500l-3 4.600c-.6 1-.2 2.200.8 2.700l1.500.7c.8.4 1.700.2 2.300-.4l1.700-1.600c1.200.1 2.300-.1 3.300-.7-.4 2.900-4.300 3.700-4.900 6.500-.7.4-1.200 1.200-1.200 2.100zM12.300 10.600a1.150 1.150 0 1 0 .01 0z" fill="currentColor" fillRule="evenodd" /></svg>
           <span>Chess Engine</span>
         </a>
         <nav aria-label="Main" ref={nav}><i className="marker" ref={mark} aria-hidden="true" />{MENU.map(([k, l, icon], i) => <a key={k} style={{ '--i': i }} className={k === 'zero' ? 'low' : ''} href={`#${k}`} aria-current={(UNDER[tab] || tab) === k ? 'page' : undefined} onClick={(e) => { e.preventDefault(); go(k) }}><Icon name={icon} size={20} /><span>{l}</span>{k === 'zero' && learning && <i className="on-air" role="img" aria-label="training now" />}</a>)}</nav>
