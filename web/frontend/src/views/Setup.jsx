@@ -5,12 +5,11 @@ import Player, { YOU } from '../components/Player'
 import { START_FEN } from '../lib/game'
 import { glide } from '../lib/motion'
 import { CLOCKS, newGame } from '../lib/newgame'
-import { ASSIST } from '../lib/help'
 import { find, MAX, MIN, STEP } from '../lib/opponents'
-import { read, useStored } from '../lib/store'
+import { useStored } from '../lib/store'
 import { pieceSrc } from '../lib/theme'
 
-const FIRST = { kind: 'elo', elo: 1200, human: 'white', clockId: 'none', assist: false }
+const FIRST = { kind: 'elo', elo: 1200, human: 'white', clockId: 'none' }
 
 export function Sides({ value, onPick }) {
   const [look] = useLook()
@@ -58,8 +57,7 @@ export default function Setup() {
             <Sides value={s.human} onPick={(v) => set({ human: v })} />
             <select aria-label="Clock" value={s.clockId} onChange={(e) => set({ clockId: e.target.value })}>{CLOCKS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
           </div>
-          <label className="switch wide"><span>Analysis during the game</span><input type="checkbox" checked={s.assist} onChange={(e) => set({ assist: e.target.checked })} /><i /></label>
-          <button className="go big" onClick={() => glide(() => newGame({ bot: bot.id, human: s.human, clockId: s.clockId, help: s.assist ? read('help', ASSIST) : {}, mode: 'play' }))}>Play</button>
+          <button className="go big" onClick={() => glide(() => newGame({ bot: bot.id, human: s.human, clockId: s.clockId, mode: 'play' }))}>Play</button>
         </div>
       </aside>
     </section>

@@ -28,7 +28,7 @@ walks through every concept and algorithm used here in detail.
 ## Play it in the browser (web version)
 
 A **FastAPI** backend and a **React** front end, built to feel like playing a person online:
-slide to a rating, press Play. Nothing talks to you during a game unless you switch analysis on.
+slide to a rating, press Play. A game is just a game: no evaluation, no comments, no move signs. They come afterwards, in Game Review.
 
 **What belongs to this project and what does not.** The rules, the Python engine, the bots, the coach's
 words, the opening lessons, Zero and the interface were written for it. Two open-source engines do what a
@@ -39,7 +39,7 @@ calculating inside your browser and keeps the stronger opponents from blundering
 
 | Page | What it does |
 |---|---|
-| **Play** | One slider sets the opponent from 400 to full strength: human-like up to 2400, Stockfish above. Or play Zero, or this project's own engine. All of them, and the hints, refuse a dead draw while a playable move is left. While you play you can switch on the evaluation bar, best lines, arrows for the best move and for threats, and move signs, each by itself. Optional coach, hints, take-backs, clocks, premoves. |
+| **Play** | One slider sets the opponent from 400 to full strength: human-like up to 2400, Stockfish above. Or play Zero, or this project's own engine. All of them, and the hints, refuse a dead draw while a playable move is left. |
 | **Puzzles** | 4,400 real positions from Lichess, picked near your own puzzle rating, and the mistakes from your games. |
 | **Tal** | Training in attack, after Mikhail Tal. *Be Tal*: find his moves in his own games. *Sacrifice or not?*: real positions where the tempting sacrifice wins, mixed with ones where it loses. *Tal game*: start from a sharp opening, with a count of the sacrifices you found, missed and played too early. |
 | **Openings** | Any of 3,160 named openings, against theory that answers with every sensible reply. |
