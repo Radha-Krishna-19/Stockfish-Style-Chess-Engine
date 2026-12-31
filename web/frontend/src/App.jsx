@@ -38,7 +38,7 @@ export default function App() {
     <div className="app">
       <header className="top">
         <a className="mark" href="#play" onClick={(e) => { e.preventDefault(); go('play') }}>
-          <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M12 33h17l-1.5-4c-2-1-3-3-2.5-6l3-4c.5-3-1-6-4-7l-1-3-2 2c-4 1-7 4-7.5 8l3 .5L13 24c0 3 1 5 2.5 5z" fill="currentColor" /></svg>
+          <svg viewBox="8.5 9 24 24" aria-hidden="true"><path d="M12 33h17l-1.5-4c-2-1-3-3-2.5-6l3-4c.5-3-1-6-4-7l-1-3-2 2c-4 1-7 4-7.5 8l3 .5L13 24c0 3 1 5 2.5 5z" fill="currentColor" /></svg>
           <span>Chess Engine</span>
         </a>
         <nav aria-label="Main">{MENU.map(([k, l, icon]) => <a key={k} className={k === 'zero' ? 'low' : ''} href={`#${k}`} aria-current={(UNDER[tab] || tab) === k ? 'page' : undefined} onClick={(e) => { e.preventDefault(); go(k) }}><Icon name={icon} size={20} /><span>{l}</span>{k === 'zero' && learning && <i className="on-air" role="img" aria-label="training now" />}</a>)}</nav>

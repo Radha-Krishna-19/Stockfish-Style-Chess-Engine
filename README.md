@@ -28,7 +28,7 @@ walks through every concept and algorithm used here in detail.
 ## Play it in the browser (web version)
 
 A **FastAPI** backend and a **React** front end, built to feel like playing a person online:
-pick a face, press Play. Nothing talks to you during a game unless you switch the coach on.
+slide to a rating, press Play. Nothing talks to you during a game unless you switch analysis on.
 
 **What belongs to this project and what does not.** The rules, the Python engine, the bots, the coach's
 words, the opening lessons, Zero and the interface were written for it. Two open-source engines do what a
@@ -39,7 +39,7 @@ calculating inside your browser and keeps the stronger opponents from blundering
 
 | Page | What it does |
 |---|---|
-| **Play** | Fourteen human-like opponents from 600 to 2300, Stockfish from 2500 to full strength, five bots of this project's own engine, and Zero. They answer obvious moves at once and take their time over hard ones. Optional coach, hints, take-backs, clocks, premoves. |
+| **Play** | One slider sets the opponent from 400 to full strength: human-like up to 2400, Stockfish above. Or play Zero, or this project's own engine. All of them, and the hints, refuse a dead draw while a playable move is left. While you play you can switch on the evaluation bar, best lines, arrows for the best move and for threats, and move signs, each by itself. Optional coach, hints, take-backs, clocks, premoves. |
 | **Puzzles** | 4,400 real positions from Lichess, picked near your own puzzle rating, and the mistakes from your games. |
 | **Tal** | Training in attack, after Mikhail Tal. *Be Tal*: find his moves in his own games. *Sacrifice or not?*: real positions where the tempting sacrifice wins, mixed with ones where it loses. *Tal game*: start from a sharp opening, with a count of the sacrifices you found, missed and played too early. |
 | **Openings** | Any of 3,160 named openings, against theory that answers with every sensible reply. |
@@ -161,7 +161,7 @@ transposition table). `tests/test_search.py` checks the search finds a back-rank
 takes a free queen, avoids stalemating a won position and respects its time limit.
 
 ```
-python -m pytest -q          # 144 tests, about 40 seconds
+python -m pytest -q          # 145 tests, about 40 seconds
 ```
 
 Measured on one cloud CPU core: about 15,000 to 20,000 search nodes a second, roughly twice
@@ -187,6 +187,7 @@ engine/
   bots.py        The opponents: strength, taste, human-like mistakes
   coach.py       Move labels, sacrifice verdicts, hints, all in words
   rules.py       Game-end detection: checkmate/stalemate/draws
+zero/fast/       Zero's search and trainer in C; play.c also runs in the browser as WebAssembly
 maia/            Human-like opponents: published networks, run in numpy
 zero/            The self-taught player: network, tree search, training
 web/             FastAPI server and the React front end
@@ -296,7 +297,6 @@ GPL software. What comes from others:
 | Chessground, the board | Lichess | GPL-3.0-or-later |
 | Pieces: Maestro (from Lichess) | sadsnake1 | CC BY-NC-SA 4.0: free to use and share with credit, not for sale |
 | Sounds | Kenney, kenney.nl | CC0 |
-| Opponents' faces | [Personas](https://personas.draftbit.com/) by Draftbit, drawn with DiceBear | CC BY 4.0 |
 | Puzzles | Lichess, via [M. Cognetta's set](https://github.com/mcognetta/lichess-combined-puzzle-game-db) | CC0 |
 | Tal's game scores | public tournament records, collected by [B. Erdelyi](https://github.com/brianerdelyi/ChessPGN) and PGN Mentor | facts |
 | Opening names | Lichess | CC0 |

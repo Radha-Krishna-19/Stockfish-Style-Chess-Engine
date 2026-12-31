@@ -3,11 +3,13 @@ import Board, { EvalBar } from '../components/Board'
 import { guide, Keys, Others, short } from '../components/Coach'
 import Icon from '../components/Icon'
 import Moves, { Comment } from '../components/Moves'
-import Player, { Face, YOU } from '../components/Player'
-import { listBots, positionOf } from '../lib/api'
-import { judge, study, wake } from '../lib/coach'
+import Player, { YOU } from '../components/Player'
+import { positionOf } from '../lib/api'
+import { judge, scoutBest, study, wake } from '../lib/coach'
 import { applyUci, captured, formatScore, moveFor, resultText, START_FEN } from '../lib/game'
 import { CLOCKS, rematch } from '../lib/newgame'
+import { anyHelp, ASSIST, helpOf, PARTS } from '../lib/help'
+import { useLines } from '../lib/lines'
 import { find, pause, peerRating, reply } from '../lib/opponents'
 import { accuracyOf, isBad, isNotable } from '../lib/review'
 import { sound, soundFor } from '../lib/sound'
@@ -23,14 +25,13 @@ const sleep = (ms) => new Promise((ok) => { setTimeout(ok, ms) })
 
 export default function Play({ onReview, onLeave }) {
   const [game, setGame] = useStored('game', null)
-  const [ours, setOurs] = useState([])
-  useEffect(() => { listBots().then(setOurs).catch(() => {}); wake() }, [])
-  if (!game) return <Setup ours={ours} />
+  useEffect(() => { wake() }, [])
+  if (!game) return <Setup />
   const leave = () => { setGame(null); if (game.mode === 'tal') onLeave('tal'); else if (game.mode === 'lesson') onLeave('openings') }
-  return <Game key={game.id} g={game} setGame={setGame} bot={find(game.bot, ours)} onReview={onReview} onNew={leave} onAgain={() => rematch(game)} />
+  return <Game key={game.id} g={game} setGame={setGame} bot={find(game.bot)} onReview={onReview} onAnalyse={() => onLeave('analyse')} onNew={leave} onAgain={() => rematch(game)} />
 }
 
-function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
+function Game({ g, setGame, bot, onReview, onAnalyse, onNew, onAgain }) {
   const [pos, setPos] = useState(null)
   const [thinking, setThinking] = useState(false)
   const [look, setLook] = useState(null)
@@ -47,15 +48,15 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
   const [card, setCard] = useState(true)          // the result card, until you close it
   const [time, setTime] = useState(() => read('clock', { white: 0, black: 0 }))
   const gRef = useRef(g), premoveRef = useRef(null), heard = useRef(g.moves.length), timeRef = useRef(time)
-  const chance = useRef(null), stepRef = useRef(0), bestRef = useRef(null)
-  gRef.current = g; premoveRef.current = premove; timeRef.current = time; stepRef.current = step
+  const chance = useRef(null)
+  gRef.current = g; premoveRef.current = premove; timeRef.current = time
 
   const clock = CLOCKS.find((c) => c[0] === g.clockId)
   const n = g.moves.length
   const { human } = g
   const foe = bot.name
   const lesson = g.mode === 'lesson', tal = g.mode === 'tal'
-  const coached = g.coach !== 'off'                        // comments, badges and evaluation on screen
+  const help = helpOf(g), coached = Boolean(help.signs)      // what may be shown while you play
   const fresh = Boolean(pos && pos.san.length === n)       // the server's answer is about the current moves
   const over = Boolean(g.ended || (fresh && pos.result))
   const patch = useCallback((f) => setGame((x) => (x && x.id === g.id ? { ...x, ...f(x) } : x)), [g.id, setGame])
@@ -67,7 +68,7 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
     const ctl = new AbortController(), { signal } = ctl
     const run = async () => {
       const cur = gRef.current, count = cur.moves.length
-      setError(''); setLook(null); setDraw(null); setView(null); setStep(0); setWarn(null); bestRef.current = null
+      setError(''); setLook(null); setDraw(null); setView(null); setStep(0); setWarn(null)
       const p = await positionOf({ moves: cur.moves }, signal)
       setPos(p)
       if (heard.current < count) soundFor(p.san[count - 1], p.result)
@@ -111,9 +112,6 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
       if (pre) { setPremove(null); const uci = moveFor(p.legal, pre.from, pre.to); if (uci) { push(uci); return } }
       const onLook = (l) => {
         if (signal.aborted) return
-        const best = l.lesson?.next?.[0]?.uci || l.best
-        if (bestRef.current && bestRef.current !== best && stepRef.current) { setStep(0); setDraw(null) }
-        bestRef.current = best
         chance.current = l.sacrifice?.verdict === 'sound' ? { count, ...l.sacrifice } : null
         if (chance.current) patch((x) => ({ chances: { ...x.chances, [count]: { uci: l.sacrifice.uci, san: l.sacrifice.san } } }))
         setLook(l)
@@ -184,6 +182,15 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
 
   const stage = useWheel((d) => go((view ?? n) + d))
 
+  const canHint = fresh && view === null && pos.turn === human && !over && !warn
+  const [scouted, setScouted] = useState(null)       // the best move found so far this turn
+  useEffect(() => {
+    if (!canHint) return undefined
+    const ctl = new AbortController()
+    scoutBest(gRef.current.moves, (b) => setScouted((x) => (x?.key === n && x.uci === b.uci ? x : { key: n, ...b })), ctl.signal).catch(() => {})
+    return () => ctl.abort()
+  }, [canHint, n])
+
   // ------------------------------------------------------------------- drawing
   const live = view === null
   const known = Math.min(n, pos?.san.length ?? 0)
@@ -205,20 +212,27 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
   }
   const arrow = (uci, kind) => ({ startSquare: uci.slice(0, 2), endSquare: uci.slice(2, 4), kind })
   const arrows = []
-  if (draw?.move) arrows.push(arrow(draw.move, 'green'))
+  const myTurn = fresh && live && pos.turn === human && !over && !warn
+  const lines = useLines(g.moves.slice(0, ply), !tal && Boolean(help.lines || help.best || help.bar) && !(over && live))
+  const toMove = ply % 2 ? 'black' : 'white'
+  if (help.best && lines?.[0] && !hinted && (!live || toMove === human)) arrows.push(arrow(lines[0].uci, 'best'))
+  if (help.threats && myTurn && look?.threat?.uci) arrows.push(arrow(look.threat.uci, 'threat'))
+  const hinted = step > 1 && myTurn ? look?.lesson?.next?.[0]?.uci || (scouted?.key === n ? scouted.uci : null) : null
+  if (hinted) arrows.push(arrow(hinted, 'best'))
+  if (draw?.move) arrows.push(arrow(draw.move, 'best'))
   const marks = useMemo(() => (draw?.square ? { [draw.square]: true } : undefined), [draw?.square])
-  const score = !coached ? null : live && bar && !over ? bar.cp : row ? row.score_after : (rows.slice(0, ply).filter(Boolean).pop()?.score_after ?? 20)
+  const score = !help.bar ? null : live && bar && !over ? bar.cp : lines?.[0] ? lines[0].cp : row ? row.score_after : (rows.slice(0, ply).filter(Boolean).pop()?.score_after ?? 20)
   const faced = g.opening && n ? metAt(g.opening, pos?.fens[n - 1] || START_FEN) : {}
   const others = (g.options?.[n - 1] || []).filter((o) => o.uci !== g.moves[n - 1]).slice(0, 4).map((o) => ({ ...o, met: Boolean(faced[o.uci]) }))
   const learned = lesson ? coverage(g.opening) : null
-  const myTurn = fresh && live && pos.turn === human && !over && !warn
   const canPremove = live && !over && !warn && pos && !myTurn
   const lost = captured(fen)
-  const help = myTurn ? guide(look, { foe, youLeft: rows.some((r) => r?.off_line) }) : null
+  const tip = myTurn ? guide(look, { foe, youLeft: rows.some((r) => r?.off_line) }) : null
 
-  // the first press points at a piece, the second shows its move
-  const hint = () => { if (!help || step > 1) return; const best = help.best; setDraw(step ? { move: best } : { square: best.slice(0, 2) }); setStep(step + 1) }
-  const toggle = () => patch((x) => ({ coach: x.coach === 'off' ? 'on' : 'off' }))
+  // one press shows the move; the arrow follows if a deeper look finds a better one
+  const hint = () => { if (canHint) setStep(2) }
+  const setHelp = (h) => { if (anyHelp(h)) write('help', h); patch(() => ({ help: h })) }
+  const openBoard = () => { write('analysis', { root: START_FEN, moves: g.moves, cursor: ply }); onAnalyse() }
   const whisper = tal && myTurn && look?.sacrifice?.verdict === 'sound'
 
   const person = (side) => (
@@ -229,8 +243,8 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
   const say = error ? <p className="error">{error} <button className="text" onClick={() => setResume((r) => r + 1)}>Try again</button></p>
     : warn && live ? <div className="off-line" role="alert"><p><b>{warn.san}</b> leaves the {short(g.opening)}. The line goes <b>{warn.off_line.map((x) => x.san).join(' or ')}</b>.</p><div className="row"><button className="go" onClick={back} autoFocus>Try again</button><button onClick={playOn}>Play on</button></div></div>
       : whisper ? <p className="whisper"><Icon name="flame" size={20} />Look at their king.</p>
-        : lesson && live && help?.lesson ? <><p><b>{step > 1 ? `${help.lesson.next[0].san}.` : 'Your move.'}</b> {step > 1 ? help.lesson.next[0].text : 'What does theory play here?'}</p>{others.length > 0 && !step && <Others list={others} foe={foe} />}</>
-          : lesson && live && myTurn && help?.plan && step === 0 && !row?.off_line && rows[lastYours]?.label === 'book' ? <p>That was all the theory. Play on.</p>
+        : lesson && live && tip?.lesson ? <><p><b>{step > 1 ? `${tip.lesson.next[0].san}.` : 'Your move.'}</b> {step > 1 ? tip.lesson.next[0].text : 'What does theory play here?'}</p>{others.length > 0 && !step && <Others list={others} foe={foe} />}</>
+          : lesson && live && myTurn && tip?.plan && step === 0 && !row?.off_line && rows[lastYours]?.label === 'book' ? <p>That was all the theory. Play on.</p>
             : coached && readRow ? <Comment row={readRow} onShow={isNotable(readRow.label) && readRow.best !== readRow.uci && !tal ? () => { setView(lastYours); setDraw({ move: readRow.best }) } : null} /> : null
 
   const sacs = tal && ended ? sacrificesOf(g) : null
@@ -239,7 +253,7 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
   return (
     <section className="stage play" ref={stage}>
       <Keys map={{ h: hint }} />
-      {coached && !tal ? <EvalBar cp={score} orientation={orientation} label={formatScore(score)} /> : <span className="evalbar-gap" />}
+      {help.bar && !tal ? <EvalBar cp={score} orientation={orientation} label={formatScore(score)} /> : <span className="evalbar-gap" />}
       <div className="board-col">
         {person(other(orientation))}
         <div className="board-box">
@@ -250,7 +264,7 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
             <div className="finish" role="dialog" aria-label="Game over">
               <div className={`finish-head ${outcome}`}><h2>{outcome === 'win' ? 'You won!' : outcome === 'loss' ? `${foe} won` : 'Draw'}</h2><p>{how}</p><button className="icon-btn" aria-label="Close" onClick={() => setCard(false)}><Icon name="close" /></button></div>
               <div className="finish-body">
-                <div className="finish-who"><Face who={YOU} side={human} /><b>{outcome === 'win' ? '1 – 0' : outcome === 'loss' ? '0 – 1' : '½ – ½'}</b><Face who={bot} side={other(human)} /></div>
+                <p className="finish-score">{tag === '1/2-1/2' ? '½ – ½' : tag.replace('-', ' – ')}</p>
                 {sacs ? <TalLine s={sacs} /> : accuracy !== null && <p className="muted"><b>{accuracy.toFixed(0)}%</b> accuracy</p>}
                 <button className="go big" disabled={n < 2} onClick={() => onReview({ moves: g.moves, reviews: g.reviews, human })}>Game review</button>
                 <div className="finish-row"><button onClick={onAgain}>{lesson ? 'Again' : 'Rematch'}</button><button onClick={onNew}>New game</button></div>
@@ -265,6 +279,7 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
           <span className="opening">{pos?.opening || (tal ? 'Tal game' : n ? '' : 'New game')}</span>
           {learned?.known > 0 && <span className="muted small"><b>{learned.met}</b> of {learned.known} replies met</span>}
         </header>
+        {help.lines && !tal && <ul className="lines live">{[0, 1, 2].map((i) => { const l = lines?.[i]; return <li key={i}>{l ? <span className="line"><b>{formatScore(l.cp)}</b><span>{l.text}</span></span> : <span className="line" />}</li> })}</ul>}
         {(say || (coached && !tal) || (!live && tall > 0)) && <div className="say-slot" ref={slot} style={live ? undefined : { minHeight: tall }}>{say && <div className="say" aria-live="polite">{say}</div>}</div>}
         <Moves sans={(pos?.san || []).slice(0, n)} reviews={coached || ended ? rows : NONE} ply={ply} onPick={go} empty="" />
         <div className="steps">
@@ -280,12 +295,36 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
                 <button onClick={() => (n < 2 + (g.start?.length || 0) ? onNew() : setAsking(true))}><Icon name="flag" size={20} /><span>{n < 2 + (g.start?.length || 0) ? 'Leave' : 'Resign'}</span></button>
                 <button onClick={() => setFlip((f) => !f)}><Icon name="flip" size={20} /><span>Flip</span></button>
                 <button onClick={back} disabled={n <= (g.start?.length || 0) + (human === 'black' ? 1 : 0)}><Icon name="undo" size={20} /><span>Undo</span></button>
-                <button onClick={hint} disabled={!help || step > 1}><Icon name="hint" size={20} /><span>Hint</span></button>
-                {!lesson && <button aria-pressed={coached} onClick={toggle}><Icon name="eye" size={20} /><span>Coach</span></button>}
+                <button onClick={hint} disabled={!canHint || step > 1}><Icon name="hint" size={20} /><span>Hint</span></button>
+                {!tal && <Assist help={help} onChange={setHelp} onBoard={openBoard} />}
               </div>
             )}
       </aside>
     </section>
+  )
+}
+
+/** What to show while playing, and the way to a free analysis board. */
+function Assist({ help, onChange, onBoard }) {
+  const [open, setOpen] = useState(false)
+  const box = useRef(null), on = anyHelp(help)
+  useEffect(() => {
+    if (!open) return undefined
+    const off = (e) => { if (e.key === 'Escape' || (e.type === 'pointerdown' && !box.current?.contains(e.target))) setOpen(false) }
+    addEventListener('pointerdown', off); addEventListener('keydown', off)
+    return () => { removeEventListener('pointerdown', off); removeEventListener('keydown', off) }
+  }, [open])
+  return (
+    <div className="assist" ref={box}>
+      <button aria-pressed={on} aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="scope" size={20} /><span>Analysis</span></button>
+      {open && (
+        <div className="assist-panel">
+          <label className="switch wide all"><span>Analysis</span><input type="checkbox" checked={on} onChange={() => onChange(on ? {} : read('help', ASSIST))} /><i /></label>
+          {PARTS.map(([k, l]) => <label key={k} className="switch wide"><span>{l}</span><input type="checkbox" checked={Boolean(help[k])} onChange={(e) => onChange({ ...help, [k]: e.target.checked })} /><i /></label>)}
+          <button className="open-board" onClick={onBoard}><Icon name="board" size={18} />Open analysis board</button>
+        </div>
+      )}
+    </div>
   )
 }
 

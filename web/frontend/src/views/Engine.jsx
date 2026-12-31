@@ -18,7 +18,7 @@ const PARTS = [
   ['Opening book', 'Named lines looked up by position, so transpositions are recognised. Bots pick among them by taste and avoid the ones they played recently.'],
   ['The coach', 'Stockfish, running in your browser, says how good each move is. The words are this project\'s own: every sentence is built from something measured on the board: a capture, a fork, a piece aimed at the king.'],
   ['Maia', 'Neural networks from the University of Toronto and Microsoft Research, trained on millions of human games to predict the move a person of a given rating would play. This project runs them with its own numpy code. The coach also uses them to say how many people would have found a move.'],
-  ['Zero', 'A separate player: a small neural network in plain numpy and Monte Carlo tree search, trained only by playing itself.'],
+  ['Zero', 'A separate player: a small neural network and Monte Carlo tree search, trained only by playing itself. Written first in Python, then in C, which looks at about 50,000 positions a second inside your browser.'],
 ]
 
 export default function Engine() {

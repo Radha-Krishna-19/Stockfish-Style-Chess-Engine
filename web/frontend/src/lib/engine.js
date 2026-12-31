@@ -3,14 +3,15 @@
 const FILE = '/stockfish/stockfish-19-lite-single.js'
 const MATE = 100000
 
-// "info depth 12 multipv 1 score cp 31 ... pv e2e4 e7e5" -> {k, depth, nodes, uci, score, pv}, or null
+// "info depth 12 multipv 1 score cp 31 ... pv e2e4 e7e5" -> {k, depth, nodes, uci, score, pv}, or null; wdl is win, draw and loss per thousand
 export function parseInfo(text) {
   if (!text.startsWith('info ') || !text.includes(' pv ') || /(upper|lower)bound/.test(text)) return null
   const num = (key) => Number(text.match(new RegExp(` ${key} (-?\\d+)`))?.[1] ?? 0)
   const pv = text.slice(text.indexOf(' pv ') + 4).trim().split(' ')
   const mate = text.match(/score mate (-?\d+)/)
   const score = mate ? (Number(mate[1]) > 0 ? MATE - 2 * Number(mate[1]) : -MATE - 2 * Number(mate[1])) : num('score cp')
-  return { k: num('multipv') || 1, depth: num('depth'), nodes: num('nodes'), uci: pv[0], score, pv }
+  const wdl = text.match(/ wdl (\d+) (\d+) (\d+)/)
+  return { ...(wdl ? { wdl: wdl.slice(1).map(Number) } : {}), k: num('multipv') || 1, depth: num('depth'), nodes: num('nodes'), uci: pv[0], score, pv }
 }
 
 export class Missing extends Error {}
@@ -61,7 +62,7 @@ export class Stockfish {
       this.hear = (text) => {
         const i = parseInfo(text)
         if (i) {
-          found[i.k - 1] = { uci: i.uci, score: i.score, pv: i.pv }
+          found[i.k - 1] = { uci: i.uci, score: i.score, pv: i.pv, wdl: i.wdl }
           depth = i.depth; nodes = i.nodes
           if (i.k === 1) onInfo?.({ lines: found.filter(Boolean), depth, nodes })
         } else if (text.startsWith('bestmove')) {
@@ -71,6 +72,7 @@ export class Stockfish {
           if (signal?.aborted) { onCut?.(out); no(aborted()) } else ok(out)
         }
       }
+      this.set('UCI_ShowWDL', true)
       this.set('MultiPV', lines)
       for (const [k, v] of Object.entries(options)) this.set(k, v)
       this.say(`position ${fen ? `fen ${fen}` : 'startpos'}${moves.length ? ` moves ${moves.join(' ')}` : ''}`)

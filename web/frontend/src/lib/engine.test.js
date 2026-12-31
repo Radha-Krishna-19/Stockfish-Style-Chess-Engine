@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { parseInfo } from './engine'
 import { applyUci, START_FEN } from './game'
-import { find, pause, weigh } from './opponents'
+import { find, forWin, MAX, MIN, pause, rated, STEP, weigh } from './opponents'
+import { arrowPath } from '../components/Arrows'
 import { peopleSay } from './coach'
 
 describe('parseInfo', () => {
@@ -28,7 +29,7 @@ describe('applyUci', () => {
 })
 describe('opponents', () => {
   it('answers fast when the move is obvious and slower when it is not', () => {
-    expect(pause({ pace: 'fast', doubt: 1, ply: 30 })).toBe(250)
+    expect(pause({ pace: 'fast', doubt: 1, ply: 30 })).toBe(150)
     expect(pause({ pace: 'human', doubt: 0.9, ply: 30 }, 0.5)).toBeGreaterThan(pause({ pace: 'human', doubt: 0.05, ply: 30 }, 0.5))
     expect(pause({ pace: 'human', doubt: 1, ply: 30, left: 10 }, 1)).toBeLessThanOrEqual(300)
   })
@@ -49,4 +50,29 @@ describe('weigh', () => {
     expect(weigh(considered, lines, 5000, 0.05)).toBe('a')
   })
   it('always returns one of the considered moves', () => { for (const r of [0, 0.5, 0.999999]) expect(['a', 'b']).toContain(weigh(considered, lines, 300, r)) })
+})
+describe('the rating slider', () => {
+  it('has an opponent at every step, and each one is at least as strict as the last', () => {
+    let was = rated(MIN)
+    for (let r = MIN; r <= MAX; r += STEP) {
+      const o = rated(r); expect(find(o.id)).toEqual(o); expect(o.face && o.level).toBeTruthy()
+      if (o.net) { expect(o.net % 100).toBe(0); expect(o.loose).toBeLessThanOrEqual(was.loose); if (was.care) expect(o.care).toBeLessThan(was.care) }
+      was = o
+    }
+    expect(was.tag).toBe('Max'); expect(was.elo).toBe(0)
+  })
+  it('understands saved games from before', () => { expect(find('maia-1500').rating).toBe(1500); expect(find('sf-max').tag).toBe('Max'); expect(find('sf-2800').elo).toBe(2800) })
+})
+describe('forWin', () => {
+  const l = (uci, score, w, d) => ({ uci, score, wdl: [w, d, 1000 - w - d] })
+  it('refuses a dead draw while something playable is left', () => { expect(forWin([l('draw', 0, 0, 1000), l('play', -20, 90, 780)]).uci).toBe('play') })
+  it('takes the draw when everything else loses', () => { expect(forWin([l('draw', 0, 0, 1000), l('lose', -300, 0, 60)]).uci).toBe('draw') })
+  it('otherwise always plays the best move, however drawish', () => { expect(forWin([l('trade', 60, 150, 840), l('keep', 50, 280, 690)]).uci).toBe('trade') })
+})
+describe('arrows', () => {
+  it('ends on the target square, and a knight turns the corner', () => {
+    expect(arrowPath('e2', 'e4')).toContain('4.5 4.5'); expect(arrowPath('e2', 'e4').split('L').length).toBe(7)
+    expect(arrowPath('g1', 'f3')).toContain('5.5 5.5'); expect(arrowPath('g1', 'f3').split('L').length).toBe(9)
+    expect(arrowPath('e2', 'e4', true)).toContain('3.5 3.5')
+  })
 })

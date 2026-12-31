@@ -48,7 +48,7 @@ export default function Analyse() {
   const play = (uci) => setS({ root, moves: [...moves.slice(0, cursor), uci], cursor: cursor + 1 })
   const reset = (fen) => setS({ root: fen, moves: [], cursor: 0 })
   const load = async () => { try { await positionOf({ fen: fenInput.trim() }); reset(fenInput.trim()); setFenInput('') } catch (e) { setError(e.message) } }
-  const arrows = an?.pv?.length ? an.pv.slice(0, 2).map((u, i) => ({ startSquare: u.slice(0, 2), endSquare: u.slice(2, 4), kind: i ? 'yellow' : 'green' })) : []
+  const arrows = an?.pv?.length ? an.pv.slice(0, 2).map((u, i) => ({ startSquare: u.slice(0, 2), endSquare: u.slice(2, 4), kind: i ? 'next' : 'best' })) : []
   const result = here?.result
 
   return (

@@ -106,3 +106,29 @@ def test_the_average_network_follows_the_one_that_learns():
     train(net, [(np.array(encode(b)), moves, pi, 1.0)], 20, random.Random(0), batch=8, lr=1e-2, average=avg)
     far, near = (sum(np.abs(n.p[k] - before.p[k]).sum() for k in n.p) for n in (net, avg))
     assert 0 < near < far / 10
+
+
+def test_it_avoids_a_draw_when_it_can_and_takes_it_when_losing():
+    """A draw counts as a small loss for the side choosing, so the search must prefer an even
+    position to a repetition and a repetition to a lost one."""
+    from zero import mcts
+
+    class Flat:
+        """Thinks every position is worth the same to the side that just moved."""
+        def __init__(self, v):
+            self.v = v
+
+        def forward(self, x):
+            return np.zeros((len(x), 448)), np.full(len(x), -self.v), None, None
+
+    b = Board.from_fen("7k/8/8/8/8/8/R7/K7 w - - 0 1")
+    again = b.copy()
+    move = next(m for m in mcts.legal(b) if m.uci() == "a2b2")
+    again.make_move(move)
+    for v, takes in ((0.0, False), (-0.9, True)):
+        tree = mcts.Tree(b.copy(), {again.hash: 1})
+        mcts.simulate(Flat(v), [tree], 25)
+        i = [m.uci() for m in tree.root.moves].index("a2b2")
+        q = tree.root.W / np.maximum(tree.root.N, 1)
+        assert abs(q[i] - mcts.DRAW) < 1e-6
+        assert (q[i] > v) == takes

@@ -8,7 +8,7 @@ import Icon from './Icon'
 export default function Settings() {
   const [open, setOpen] = useState(false)
   const [look, setLook] = useLook()
-  const [pace, setPace] = useStored('pace', 'human')
+  const [pace, setPace] = useStored('tempo', 'fast')
   const [snd, setSnd] = useState(soundOn())
   const box = useRef(null)
   useEffect(() => {

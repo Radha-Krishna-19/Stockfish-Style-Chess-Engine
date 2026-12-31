@@ -1,12 +1,9 @@
 import { useState } from 'react'
 import { MiniBoard } from '../components/Board'
 import Icon from '../components/Icon'
-import { Face } from '../components/Player'
-import { PEOPLE, ZERO } from '../lib/opponents'
 import { useStored } from '../lib/store'
 
 const MARK = { win: ['+', 'Won'], loss: ['\u2212', 'Lost'], draw: ['=', 'Drew'] }
-const face = (name) => [...PEOPLE, ZERO].find((o) => name?.startsWith(o.name)) || { face: 'N' }
 export default function Games({ onReview, onPlay, onPaste, onAnalyse }) {
   const [games, setGames] = useStored('games', [])
   const [sure, setSure] = useState(false)
@@ -30,7 +27,7 @@ export default function Games({ onReview, onPlay, onPaste, onAnalyse }) {
       </div>
       <ul className="game-list">{games.map((g) => (
         <li key={g.id}><button onClick={() => onReview({ moves: g.moves, reviews: g.reviews, human: g.human })}>
-          <Face who={face(g.bot)} side="black" /><span className="who"><b>{g.bot}</b><span className="muted">{g.opening || `${Math.ceil(g.moves.length / 2)} moves`}</span></span>
+          <span className={`swatch ${g.human}`} title={`You were ${g.human === 'white' ? 'White' : 'Black'}`} /><span className="who"><b>{g.bot}</b><span className="muted">{g.opening || `${Math.ceil(g.moves.length / 2)} moves`}</span></span>
           <span className="acc">{g.accuracy !== null && `${g.accuracy.toFixed(0)}%`}</span><time className="muted">{new Date(g.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</time>
           <span className={`res ${g.outcome}`} role="img" aria-label={MARK[g.outcome][1]}>{MARK[g.outcome][0]}</span></button></li>))}</ul>
       {sure ? <div className="row"><span>Delete all {games.length} games?</span><button className="danger" onClick={() => { setGames([]); setSure(false) }}>Delete</button><button onClick={() => setSure(false)}>Keep</button></div>

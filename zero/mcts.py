@@ -15,6 +15,9 @@ from engine.rules import is_insufficient_material
 from zero.net import encode, move_index
 
 C_PUCT = 1.6
+# Playing for the win: a draw is worth this much to the side choosing a move, so it is taken
+# only when the alternative is worse. The C search in fast/core.h does the same.
+DRAW = -0.15
 
 
 class Node:
@@ -52,7 +55,7 @@ class Tree:
             if kid is None:
                 kid = node.kids[i] = Node()
                 if b.halfmove_clock >= 100 or self.counts.get(b.hash, 0) >= 1 or b.hash in seen or is_insufficient_material(b):
-                    kid.terminal = 0.0          # a repetition or dead draw is worth nothing to either side
+                    kid.terminal = 0.0          # a repetition or dead draw
             seen.add(b.hash)
             node = kid
         if node.moves is None and node.terminal is None:
@@ -97,7 +100,9 @@ def simulate(net, trees, sims, noise=None):
         for t in trees:
             path, node = t.descend()
             if node.terminal is not None:
-                t.backup(path, node.terminal)
+                # an even number of moves deep, the side to move is the one choosing
+                draw = DRAW if len(path) % 2 == 0 else -DRAW
+                t.backup(path, node.terminal or draw)
             else:
                 waiting.append((t, path, node, encode(t.board)))
         if waiting:

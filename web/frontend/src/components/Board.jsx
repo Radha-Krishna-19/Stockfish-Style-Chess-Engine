@@ -3,6 +3,7 @@ import { Chessground } from 'chessground'
 import 'chessground/assets/chessground.base.css'
 import { moveFor, START_FEN } from '../lib/game'
 import { LABEL } from '../lib/review'
+import Arrows from './Arrows'
 import Sign from './Sign'
 import { useStored } from '../lib/store'
 import { BOARDS, LOOK, pieceSrc } from '../lib/theme'
@@ -26,6 +27,7 @@ const skin = (look) => ({ className: 'cg-wrap', style: { '--light': BOARDS[look.
 export default function Board({ fen, orientation = 'white', legal = NONE, canMove = () => false, onMove, lastMove, inCheck, turn = 'white', arrows = [], marks, badges = [], premoveFor = null, premove = null, onPremove }) {
   const el = useRef(null), cg = useRef(null), now = useRef({})
   const [promo, setPromo] = useState(null)        // {from, to}
+  const [drawn, setDrawn] = useState(NONE)        // your own right-click arrows and squares
   const [again, setAgain] = useState(0)           // put the pieces back after a cancelled promotion
   const [look] = useLook()
   const mover = premoveFor || (['w', 'b'].map((c) => (full[c] === turn && canMove(c) ? full[c] : null)).find(Boolean) ?? undefined)
@@ -53,13 +55,13 @@ export default function Board({ fen, orientation = 'white', legal = NONE, canMov
           },
         },
       },
+      drawable: { eraseOnClick: true, onChange: (l) => setDrawn(l) },
       premovable: { events: { set: (from, to) => now.current.onPremove?.({ from, to }), unset: () => now.current.onPremove?.(null) } },
     })
     return () => cg.current.destroy()
   }, [])
 
-  useEffect(() => { setPromo(null) }, [fen])
-  const shapes = JSON.stringify(arrows)
+  useEffect(() => { setPromo(null); cg.current.setShapes([]); setDrawn(NONE) }, [fen])
   // the newest signed move colours its own two squares
   const top = badges.find((b) => lastMove && b.square === lastMove.slice(2, 4))
   const tints = JSON.stringify(top ? pair(lastMove).map((s) => [s, `sign-${top.label}`]) : [])
@@ -67,13 +69,12 @@ export default function Board({ fen, orientation = 'white', legal = NONE, canMov
     if (!premove && cg.current.state.premovable.current) cg.current.cancelPremove()
     cg.current.set({
       fen: fen || START_FEN, orientation, turnColor: turn || 'white', check: inCheck ? turn : false, lastMove: pair(lastMove),
-      highlight: { custom: new Map([...JSON.parse(tints), ...Object.keys(marks || {}).map((s) => [s, 'pointed'])]) },
+      highlight: { custom: new Map([...JSON.parse(tints), ...Object.keys(marks || {}).map((s) => [s, 'pointed']), ...drawn.filter((d) => !d.dest).map((d) => [d.orig, 'drawn'])]) },
       movable: { color: mover, dests: premoveFor ? new Map() : dests },
       premovable: { enabled: Boolean(premoveFor) },
-      drawable: { autoShapes: JSON.parse(shapes).map((a) => ({ orig: a.startSquare, dest: a.endSquare, brush: a.kind || 'green' })) },
     })
     if (!lastMove) cg.current.set({ lastMove: [] })
-  }, [fen, orientation, turn, inCheck, lastMove, marks, mover, dests, premoveFor, premove, shapes, tints, again])
+  }, [fen, orientation, turn, inCheck, lastMove, marks, mover, dests, premoveFor, premove, drawn, tints, again])
 
   const at = (square) => {
     const f = square.charCodeAt(0) - 97, r = Number(square[1]) - 1
@@ -84,6 +85,7 @@ export default function Board({ fen, orientation = 'white', legal = NONE, canMov
   return (
     <div className="board-wrap">
       <div ref={el} className={`${className} manipulable`} style={style} />
+      <Arrows black={orientation === 'black'} list={[...arrows.map((a) => ({ from: a.startSquare, to: a.endSquare, kind: a.kind })), ...drawn.filter((d) => d.dest).map((d) => ({ from: d.orig, to: d.dest, kind: 'yours' }))]} />
       {badges.map((b) => {
         const l = LABEL[b.label]
         return <span key={b.key} className={`sq-badge s-${b.label} ${b.square[1] === (orientation === 'white' ? '8' : '1') ? 'edge-t' : ''} ${b.square[0] === (orientation === 'white' ? 'h' : 'a') ? 'edge-r' : ''}`} style={{ ...at(b.square), '--sign': l.color }} role="img" aria-label={l.name}><Sign label={b.label} />{b.label === 'brilliant' && <span className="sparks">{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <i key={i} style={{ '--i': i }} />)}</span>}</span>

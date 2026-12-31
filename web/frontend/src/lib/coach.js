@@ -2,12 +2,14 @@
 // puts it into words. If Stockfish cannot run, the server's own engine takes over, only slower.
 import { coachLook, coachReview, coachWords } from './api'
 import { Missing, Stockfish } from './engine'
+import { forWin } from './opponents'
 
 const brain = new Stockfish()
 const cache = new Map()
 const key = (fen, moves) => `${fen || ''}|${moves.join(' ')}`
 const keep = (k, t, lines) => { cache.delete(k); cache.set(k, { ...t, asked: lines }); if (cache.size > 60) cache.delete(cache.keys().next().value) }
-export const wake = () => { brain.boot().catch(() => {}) }
+const scout = new Stockfish()            // a second one, only for hints, so nothing else can hold them up
+export const wake = () => { brain.boot().catch(() => {}); scout.boot().catch(() => {}) }
 
 /** Think about a position, or reuse what is known about it. */
 export async function think({ fen, moves = [], ms = 300, lines = 1, signal, onInfo }) {
@@ -34,16 +36,18 @@ export const judge = ({ fen, moves, opening, mine = true, rating, ms = 220, onIn
 
 const passed = (fen) => { const f = fen.split(' '); return [f[0], f[1] === 'w' ? 'b' : 'w', f[2], '-', ...f.slice(4)].join(' ') }
 
+// the same lines with the best winning try first, so a hint never steers you into a draw you need not take
+export const toWin = (t) => { if (!t.lines.length) return t; const best = forWin(t.lines); return { ...t, lines: [best, ...t.lines.filter((l) => l !== best)] } }
 /** Look at the position while you think. Calls onLook early, and again if a longer look changes its mind. */
 export const study = ({ moves, opening, rating, here, inCheck, reviewLast, onInfo, onLook, onReview }, signal) => orOurs((async () => {
   const ask = { moves, opening, rating, look: true }
-  const now = await think({ moves, ms: 350, lines: 3, signal, onInfo })
+  const now = toWin(await think({ moves, ms: 350, lines: 4, signal, onInfo }))
   const threat = inCheck ? null : send(await think({ fen: passed(here), ms: 120, signal }))?.lines[0]
   const before = reviewLast ? send(await known({ moves: moves.slice(0, -1), signal })) : null
   const first = await coachWords({ ...ask, now: send(now), threat, before, mine: false }, signal)
   if (first.review) onReview(first.review)
   onLook(first.look)
-  const deep = await think({ moves, ms: 2000, lines: 3, signal, onInfo })
+  const deep = toWin(await think({ moves, ms: 2000, lines: 4, signal, onInfo }))
   const best = deep.lines[0], was = now.lines[0]
   if (best && (best.uci !== was.uci || Math.abs(best.score - was.score) > 60)) onLook((await coachWords({ ...ask, now: send(deep), threat }, signal)).look)
 })(), async () => { onLook(await coachLook({ moves, opening, movetime_ms: 1500 }, signal)) })
@@ -57,4 +61,10 @@ export function peopleSay(row) {
   if (!['inaccuracy', 'mistake', 'miss', 'blunder'].includes(row.label)) return null
   if (p.played >= 0.2) return `A common slip: ${pct(p.played).toLowerCase()} of ${p.rating} players do the same.`
   return p.best >= 0.05 ? `${pct(p.best)} of ${p.rating} players find ${row.best_san}.` : `Hard to see: ${pct(p.best).toLowerCase()} of ${p.rating} players find ${row.best_san}.`
+}
+
+/** Look for the best move from the moment it is your turn: a good answer almost at once, a better one the longer you think. */
+export const scoutBest = (moves, onBest, signal) => {
+  const report = (t) => { if (t.depth >= 8 && t.lines.length && !signal.aborted) onBest({ uci: toWin(t).lines[0].uci, depth: t.depth }) }
+  return scout.search({ moves, ms: 8000, lines: 3, signal, onInfo: report }).then(report)
 }

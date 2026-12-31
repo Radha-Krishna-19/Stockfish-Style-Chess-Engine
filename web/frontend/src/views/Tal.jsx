@@ -6,7 +6,8 @@ import { positionOf, sanToUci, talGames } from '../lib/api'
 import { judge, wake } from '../lib/coach'
 import { START_FEN } from '../lib/game'
 import { newGame } from '../lib/newgame'
-import { PEOPLE } from '../lib/opponents'
+import Elo from '../components/Elo'
+import { MAX } from '../lib/opponents'
 import { soundFor } from '../lib/sound'
 import { useStored } from '../lib/store'
 import { RATE, SHARP } from '../lib/tal'
@@ -33,7 +34,7 @@ function Home({ onPick, onStart }) {
   const [games] = useStored('talgames', [])
   const [stars] = useStored('talstars', {})
   const [r] = useStored('rate.tal', RATE)
-  const [s, setS] = useStored('talsetup', { bot: 'maia-1300' })
+  const [s, setS] = useStored('talsetup2', { elo: 1300 })
   const [busy, setBusy] = useState(false)
   const sum = (k) => games.reduce((n, g) => n + g[k], 0)
   const play = async () => {
@@ -41,7 +42,7 @@ function Home({ onPick, onStart }) {
     try {
       const o = SHARP[Math.floor(Math.random() * SHARP.length)]
       const { moves } = await sanToUci(o.line)
-      newGame({ bot: s.bot, human: o.side, coach: 'off', mode: 'tal', moves }); onStart()
+      newGame({ bot: `elo-${s.elo}`, human: o.side, coach: 'off', mode: 'tal', moves }); onStart()
     } finally { setBusy(false) }
   }
   return (
@@ -51,7 +52,7 @@ function Home({ onPick, onStart }) {
         <button onClick={() => onPick('guess')}><Pic fen={CARD.guess} /><h2>Be Tal</h2><p>Find his moves in his own games.</p><span className="tal-meta">{Object.keys(stars).length} played</span></button>
         <button onClick={() => onPick('sac')}><Pic fen={CARD.sac} /><h2>Sacrifice or not?</h2><p>Some work. Some are traps.</p><span className="tal-meta">Rating {r.r}</span></button>
         <div className="tal-play"><Pic fen="rnbqkb1r/pp2pkp1/2p2n1p/8/3P4/5N2/PPP2PPP/R1BQKB1R b KQ - 0 1" /><h2>Tal game</h2><p>A sharp opening. No safety net.</p>
-          <span className="tal-go"><select aria-label="Opponent" value={s.bot} onChange={(e) => setS({ bot: e.target.value })}>{PEOPLE.map((o) => <option key={o.id} value={o.id}>{o.name} {o.rating}</option>)}</select><button className="go" onClick={play} disabled={busy}>Play</button></span></div>
+          <span className="tal-go"><Elo value={s.elo} onChange={(elo) => setS({ elo })} /><output>{s.elo >= MAX ? 'Max' : s.elo}</output><button className="go" onClick={play} disabled={busy}>Play</button></span></div>
       </div>
       {games.length > 0 && (
         <div className="tal-report"><h2>Your sacrifices</h2>

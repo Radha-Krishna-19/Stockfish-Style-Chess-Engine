@@ -155,7 +155,7 @@ function Reviewed({ game, onClose }) {
         <div className="board-col">
           <Board orientation={flip ? 'black' : 'white'} fen={fen} lastMove={last}
             legal={here?.key === curKey ? here.legal : NONE} turn={cur.length % 2 ? 'black' : 'white'} canMove={(c) => Boolean(fen) && c === (cur.length % 2 ? 'b' : 'w')} onMove={tryMove} inCheck={Boolean(san?.match(/[+#]/))}
-            arrows={line ? (best ? [{ startSquare: best.slice(0, 2), endSquare: best.slice(2, 4), kind: 'green' }] : []) : showArrow ? [{ startSquare: row.best.slice(0, 2), endSquare: row.best.slice(2, 4), kind: 'green' }] : []}
+            arrows={line ? (best ? [{ startSquare: best.slice(0, 2), endSquare: best.slice(2, 4), kind: 'best' }] : []) : showArrow ? [{ startSquare: row.best.slice(0, 2), endSquare: row.best.slice(2, 4), kind: 'best' }] : []}
             badges={row ? [{ key: curKey, square: row.uci.slice(2, 4), label: row.label }] : []} />
           <div className="stepper">
             <button onClick={() => goTo(0)} aria-label="Start"><Icon name="first" /></button>

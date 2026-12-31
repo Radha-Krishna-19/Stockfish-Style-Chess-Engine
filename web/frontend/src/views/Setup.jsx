@@ -1,14 +1,14 @@
-import { useState } from 'react'
 import Board, { useLook } from '../components/Board'
-import Icon from '../components/Icon'
-import Player, { Face, YOU } from '../components/Player'
+import Elo from '../components/Elo'
+import Player, { YOU } from '../components/Player'
 import { START_FEN } from '../lib/game'
 import { CLOCKS, newGame } from '../lib/newgame'
-import { find, PEOPLE, ZERO } from '../lib/opponents'
-import { useStored } from '../lib/store'
+import { ASSIST } from '../lib/help'
+import { find, MAX, MIN, STEP } from '../lib/opponents'
+import { read, useStored } from '../lib/store'
 import { pieceSrc } from '../lib/theme'
 
-export const FIRST = { bot: 'maia-1200', human: 'white', clockId: 'none', coach: 'off' }
+const FIRST = { kind: 'elo', elo: 1200, human: 'white', clockId: 'none', assist: false }
 
 export function Sides({ value, onPick }) {
   const [look] = useLook()
@@ -23,24 +23,14 @@ export function Sides({ value, onPick }) {
   )
 }
 
-/** Pick a face, press Play. The last tile swaps in the engines made in this project. */
-export function Opponents({ value, ours, onPick }) {
-  const mine = [...ours, ZERO]
-  const [own, setOwn] = useState(() => mine.some((o) => o.id === value))
-  return (
-    <div className="roster faces">
-      {(own ? mine : PEOPLE).map((o) => (
-        <button key={o.id} aria-pressed={value === o.id} onClick={() => onPick(o.id)} aria-label={`${o.name} ${o.rating || o.tag || ''}`}><Face who={o} side="black" /><span>{own ? o.name : o.rating}</span></button>))}
-      <button className="swap" onClick={() => setOwn(!own)}><span className="face"><Icon name={own ? 'undo' : 'chip'} size={22} /></span><span>{own ? 'People' : 'Engines'}</span></button>
-    </div>
-  )
-}
+const KINDS = [['elo', 'Rating'], ['zero', 'Zero'], ['professor', 'My engine']]
 
-export default function Setup({ ours }) {
-  const [s, setS] = useStored('setup3', FIRST)
+export default function Setup() {
+  const [s, setS] = useStored('setup4', FIRST)
   const set = (patch) => setS({ ...s, ...patch })
-  const bot = find(s.bot, ours)
+  const bot = find(s.kind === 'elo' ? `elo-${s.elo}` : s.kind)
   const side = s.human === 'black' ? 'black' : 'white', far = side === 'white' ? 'black' : 'white'
+  const nudge = (d) => set({ elo: Math.min(MAX, Math.max(MIN, s.elo + d)) })
   return (
     <section className="stage play">
       <span className="evalbar-gap" />
@@ -49,16 +39,25 @@ export default function Setup({ ours }) {
         <Board fen={START_FEN} orientation={side} />
         <Player side={side} who={YOU} />
       </div>
-      <aside className="side setup">
-        <div className="hero"><Face who={bot} side="black" /><div><h1>{bot.name}{(bot.rating || bot.tag) && <span> {bot.rating || bot.tag}</span>}</h1><p className="says">{bot.says || 'Ready when you are.'}</p></div></div>
-        <Opponents value={s.bot} ours={ours} onPick={(id) => set({ bot: id })} />
+      <aside className="side setup new-game">
+        <div className="tabs three" role="group" aria-label="Opponent">{KINDS.map(([k, l]) => <button key={k} aria-pressed={s.kind === k} onClick={() => set({ kind: k })}>{l}</button>)}</div>
+        <div className="strength">
+          {s.kind === 'elo' ? (
+            <>
+              <div className="elo-row"><button className="icon-btn" aria-label="Weaker" disabled={s.elo <= MIN} onClick={() => nudge(-STEP)}>−</button><output>{s.elo >= MAX ? 'Max' : s.elo}</output><button className="icon-btn" aria-label="Stronger" disabled={s.elo >= MAX} onClick={() => nudge(STEP)}>+</button></div>
+              <p className="level">{bot.level}</p>
+              <Elo value={s.elo} onChange={(elo) => set({ elo })} />
+              <div className="elo-ends"><span>{MIN}</span><span>Max</span></div>
+            </>
+          ) : <><div className="elo-row"><output>{bot.name}</output></div><p className="level">{bot.level}</p></>}
+        </div>
         <div className="start">
           <div className="start-row">
             <Sides value={s.human} onPick={(v) => set({ human: v })} />
             <select aria-label="Clock" value={s.clockId} onChange={(e) => set({ clockId: e.target.value })}>{CLOCKS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-            <label className="switch" title="Shows the evaluation and comments on moves"><input type="checkbox" checked={s.coach !== 'off'} onChange={(e) => set({ coach: e.target.checked ? 'on' : 'off' })} /><i />Coach</label>
           </div>
-          <button className="go big" onClick={() => newGame({ ...s, mode: 'play' })}>Play</button>
+          <label className="switch wide"><span>Analysis during the game</span><input type="checkbox" checked={s.assist} onChange={(e) => set({ assist: e.target.checked })} /><i /></label>
+          <button className="go big" onClick={() => newGame({ bot: bot.id, human: s.human, clockId: s.clockId, help: s.assist ? read('help', ASSIST) : {}, mode: 'play' })}>Play</button>
         </div>
       </aside>
     </section>

@@ -486,6 +486,24 @@ def zero_info():
     return {"generations": _zero_history()}
 
 
+@app.get("/api/zero/weights")
+def zero_weights(gen: int | None = None):
+    """One version's network as plain 32-bit numbers, in the order zero/fast/core.h keeps them,
+    for the player that runs in the browser."""
+    history = _zero_history()
+    gens = [g["gen"] for g in history]
+    if gen is None:
+        gen = next((g["gen"] for g in reversed(history) if g.get("best", True)), gens[-1] if gens else None)
+    if gen not in gens:
+        raise HTTPException(404, "That version of Zero is not saved.")
+    import numpy as np
+    from zero.net import Net
+    p = Net.load(os.path.join(_ZERO_DIR, f"gen_{gen:04d}.npz")).p
+    parts = (p["E"], p["b1"], p["W"].T, p["b2"], p["P"].T, p["bp"], p["V"], p["bv"])
+    return Response(b"".join(np.ascontiguousarray(x, np.float32).tobytes() for x in parts), media_type="application/octet-stream",
+                    headers={"Cache-Control": "no-cache"})
+
+
 class ZeroRequest(Position):
     opening: str | None = Field(default=None, max_length=120)     # opening the player is learning
     variations: bool = True

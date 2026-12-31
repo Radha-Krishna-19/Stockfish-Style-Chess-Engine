@@ -8,7 +8,9 @@ chess and nothing else: no openings, no piece values, no hand-written evaluation
 | `net.py` | The neural network: forward pass, backpropagation and Adam, written by hand in numpy (about 520,000 weights). Policy: which moves look promising. Value: who is winning. |
 | `mcts.py` | Monte Carlo tree search with the PUCT rule. The network guides it; there are no random playouts. |
 | `train.py` | The loop: play itself, remember the games, train on them, repeat. This is what the button in the app runs. |
-| `fast/selfplay.c` | The same loop in C, about fifty times faster on one core. It made the version that ships here. Its move generator is checked with perft. |
+| `fast/core.h` | Rules, network and tree search in C, shared by the two below. |
+| `fast/play.c` | Zero at the board. `python -m zero.fast.build` compiles it to WebAssembly, and the page runs it in your browser. |
+| `fast/selfplay.c` | The training loop in C, about fifty times faster on one core. It made the version that ships here. Its move generator is checked with perft. |
 | `fast/convert.py` | Turns a network from the C program into one the Python player loads. |
 | `generations/` | Saved versions and `history.json`, the measured results. |
 
@@ -56,3 +58,9 @@ It wins every game against random moves. In a short match version 313 won 5 of 5
 Stockfish limited to 1320, and scored 2 of 10 against Stockfish limited to 1700, which
 suggests about 1450 on Stockfish's scale. That is a rough estimate from 15 games, not a
 rating. Version 380 then scored 61% in 600 games against version 313.
+
+## Playing for the win
+
+A draw counts as -0.15 for the side choosing a move (`DRAW` in `mcts.py` and `fast/core.h`), in
+training and in games. Zero therefore takes a draw only when the other choices are worse. AlphaZero
+counted a draw as exactly level.
