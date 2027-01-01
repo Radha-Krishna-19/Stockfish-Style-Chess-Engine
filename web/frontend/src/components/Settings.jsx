@@ -9,6 +9,7 @@ export default function Settings() {
   const [open, setOpen] = useState(false)
   const [look, setLook] = useLook()
   const [set] = useStored('pieces', 'staunty')
+  const [aids, setAids] = useStored('aids', { bar: false, lines: false })
   const [pace, setPace] = useStored('pace', 'human')
   const [snd, setSnd] = useState(soundOn())
   const box = useRef(null)
@@ -29,6 +30,8 @@ export default function Settings() {
           <span className="label">Pieces</span>
           <div className="swatches sets">{Object.entries(PIECES).map(([k, name]) => <button key={k} aria-pressed={set === k} onClick={() => setPieces(k)}><img src={`/pieces/${k}/wN.svg`} alt="" />{name}</button>)}</div>
           <button className="sound" aria-pressed={snd} onClick={() => { setSound(!snd); setSnd(!snd); sound('move') }}><Icon name={snd ? 'sound' : 'mute'} />Sound {snd ? 'on' : 'off'}</button>
+          <button className="sound" aria-pressed={aids.bar} onClick={() => setAids({ ...aids, bar: !aids.bar })}><Icon name="chip" />Evaluation bar in games {aids.bar ? 'on' : 'off'}</button>
+          <button className="sound" aria-pressed={aids.lines} onClick={() => setAids({ ...aids, lines: !aids.lines })}><Icon name="list" />Engine lines in games {aids.lines ? 'on' : 'off'}</button>
           <button className="sound" aria-pressed={pace === 'fast'} onClick={() => setPace(pace === 'fast' ? 'human' : 'fast')}><Icon name="clock" />Opponents move {pace === 'fast' ? 'fast' : 'at a human pace'}</button>
         </div>
       )}

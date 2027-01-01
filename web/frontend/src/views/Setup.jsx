@@ -29,6 +29,7 @@ const KINDS = [['elo', 'Rating'], ['zero', 'Zero'], ['professor', 'My engine']]
 export default function Setup() {
   const [s, setS] = useStored('setup4', FIRST)
   const set = (patch) => setS({ ...s, ...patch })
+  const [aids, setAids] = useStored('aids', { bar: false, lines: false })      // help during a game: off unless you want it
   const bot = find(s.kind === 'elo' ? `elo-${s.elo}` : s.kind)
   const side = s.human === 'black' ? 'black' : 'white', far = side === 'white' ? 'black' : 'white'
   const nudge = (d) => set({ elo: Math.min(MAX, Math.max(MIN, s.elo + d)) })
@@ -52,6 +53,8 @@ export default function Setup() {
               <label className="switch wide">Bot chat<input type="checkbox" checked={s.talk !== false} onChange={(e) => set({ talk: e.target.checked })} /><i /></label>
             </>
           ) : <><div className="elo-row"><output>{bot.name}</output></div><p className="level">{bot.level}</p></>}
+          <label className="switch wide">Evaluation bar<input type="checkbox" checked={aids.bar} onChange={(e) => setAids({ ...aids, bar: e.target.checked })} /><i /></label>
+          <label className="switch wide">Engine lines<input type="checkbox" checked={aids.lines} onChange={(e) => setAids({ ...aids, lines: e.target.checked })} /><i /></label>
         </div>
         <div className="start">
           <div className="start-row">

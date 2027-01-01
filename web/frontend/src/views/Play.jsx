@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import Board from '../components/Board'
+import Board, { EvalBar } from '../components/Board'
+import Lines from '../components/Lines'
 import { Astray, BAD, guide, Keys, Others, short } from '../components/Coach'
 import Icon from '../components/Icon'
 import Moves, { Comment } from '../components/Moves'
@@ -8,7 +9,7 @@ import Player, { YOU } from '../components/Player'
 import { COST, next as nextPremove } from '../lib/premove'
 import { positionOf } from '../lib/api'
 import { judge, scoutBest, study, wake } from '../lib/coach'
-import { applyUci, captured, resultText, START_FEN } from '../lib/game'
+import { applyUci, captured, formatScore, resultText, START_FEN } from '../lib/game'
 import { glide, useCount } from '../lib/motion'
 import { CLOCKS, rematch } from '../lib/newgame'
 import { find, obvious, pause, peerRating, reply, verify } from '../lib/opponents'
@@ -18,6 +19,7 @@ import { coverage, metAt, read, saveGame, saveMet, saveMistake, useStored, write
 import { moment, rude, rudest, SHOWS, speak, talks } from '../lib/taunt'
 import { fileTal, sacrificesOf } from '../lib/tal'
 import Setup from './Setup'
+import { useLines } from '../lib/lines'
 import { sayMove } from '../lib/voice'
 import { useWheel } from '../lib/wheel'
 
@@ -281,6 +283,11 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
   const ended = over && live && fresh
   // blindfold: what you can still see. Everything comes back when the game is over, or while you peek
   const blind = g.blind && !over ? g.blind : null, seenNow = blind === 'empty' ? 0 : blind === 'fade' ? Math.max(0, 1 - n / 20) : 1
+  // the bar and the lines, if you asked for them. Never in a blindfold game: they would give the board away
+  const [aids] = useStored('aids', { bar: false, lines: false }), bar = aids.bar && !g.blind, showLines = aids.lines && !g.blind
+  const shownMoves = useMemo(() => g.moves.slice(0, ply), [g.moves, ply]), best = useLines(shownMoves, bar || showLines), level = useRef(20)
+  if (best?.[0]) level.current = best[0].cp             // the bar waits at the last value while the next one is worked out
+  else if (ended && pos.result) level.current = pos.winner ? (pos.winner === 'white' ? 100000 : -100000) : 0
   const heardSan = pos?.san[n - 1]
   useEffect(() => { if (g.blind && fresh && heardSan && !yours(n - 1)) sayMove(heardSan) }, [fresh, n, heardSan])       // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!peek) return undefined; const off = () => setPeek(false); addEventListener('pointerup', off); addEventListener('blur', off); return () => { removeEventListener('pointerup', off); removeEventListener('blur', off) } }, [peek])
@@ -298,7 +305,7 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
   return (
     <section className="stage play" ref={stage}>
       <Keys map={{ h: hint }} />
-      <span className="evalbar-gap" />
+      {bar ? <EvalBar cp={level.current} orientation={orientation} label={formatScore(level.current)} /> : <span className="evalbar-gap" />}
       <div className="board-col">
         {person(other(orientation))}
         <div className={`board-box ${blind && !peek ? `blind ${blind}` : ''}`} style={blind ? { '--seen': seenNow } : undefined}>
@@ -325,6 +332,7 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
           {learned?.known > 0 && <span className="muted small"><b>{learned.met}</b> of {learned.known} replies met</span>}
         </header>
         {(say || (!live && tall > 0)) && <div className="say-slot" ref={slot} style={live ? undefined : { minHeight: tall }}>{say && <div className="say" aria-live="polite">{say}</div>}</div>}
+        {showLines && <Lines lines={best} ply={ply} />}
         <Moves sans={(pos?.san || []).slice(0, n)} reviews={coached ? rows : NONE} ply={ply} onPick={go} empty="" />
         {blind && <TypeMove fen={pos?.fen} legal={myTurn ? pos.legal : NONE} ready={myTurn} onMove={(uci) => { setLook(null); setDraw(null); push(uci) }}
           peeks={g.peeks || 0} onPeek={(on) => { setPeek(on); if (on && !peek) patch((x) => ({ peeks: (x.peeks || 0) + 1 })) }} />}
