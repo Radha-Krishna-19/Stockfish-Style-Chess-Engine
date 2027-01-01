@@ -2,11 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Board, { EvalBar } from '../components/Board'
 import Explain from '../components/Explain'
 import Icon from '../components/Icon'
+import Lines from '../components/Lines'
 import Moves from '../components/Moves'
 import Sign from '../components/Sign'
 import { positionOf, sanToUci } from '../lib/api'
-import { explainMove, judge, think } from '../lib/coach'
+import { explainMove, judge } from '../lib/coach'
 import { START_FEN, applyUci, formatScore } from '../lib/game'
+import { useLines } from '../lib/lines'
 import { LABEL, LABELS, accuracyOf, countLabels, sansFromPgn, toPgn, winChance } from '../lib/review'
 import { soundFor } from '../lib/sound'
 import { Count } from './Play'
@@ -42,7 +44,7 @@ const NONE = []
 const VERSION = 2            // reviews saved by an older coach are made again (engine/coach.py)
 /** Your own line, tried out from move `from` of the game. Stockfish judges each move and shows what is best now. */
 function useTry(moves, line) {
-  const [sans, setSans] = useState(NONE), [rows, setRows] = useState({}), [an, setAn] = useState(null), [error, setError] = useState('')
+  const [sans, setSans] = useState(NONE), [rows, setRows] = useState({}), [error, setError] = useState('')
   const all = useMemo(() => (line ? [...moves.slice(0, line.from), ...line.moves] : null), [moves, line?.from, line?.moves])       // eslint-disable-line react-hooks/exhaustive-deps
   const at = line ? line.from + line.at : 0, from = line?.from
   useEffect(() => {
@@ -52,25 +54,14 @@ function useTry(moves, line) {
     return () => ctl.abort()
   }, [all, from])
   useEffect(() => {
-    setAn(null); setError('')
-    if (!all) return
-    const ctl = new AbortController(), { signal } = ctl, cur = all.slice(0, at), sign = at % 2 ? -1 : 1, k = cur.join(' ')
-    const show = async (t) => {
-      const lines = t.lines.filter((l, i) => t.lines.findIndex((x) => x.uci === l.uci) === i)      // a search cut short can name a move twice
-      const said = await Promise.all(lines.map((l) => positionOf({ moves: [...cur, ...l.pv.slice(0, 8)] }, signal).then((p) => ({ uci: l.uci, cp: sign * l.score, text: p.san.slice(at).join(' ') }))))
-      if (!signal.aborted) setAn({ cp: said[0]?.cp, best: said[0]?.uci, said })
-    }
-    const run = async () => {
-      const t = await think({ moves: cur, ms: 450, lines: 3, signal })
-      if (t.lines.length) await show(t)
-      const r = await judge({ moves: cur, rating: 1500, ms: 200 }, signal)
-      if (!signal.aborted) setRows((x) => ({ ...x, [k]: r }))
-      if (t.lines.length) await show(await think({ moves: cur, ms: 2500, lines: 3, signal }))
-    }
-    run().catch((e) => { if (e.name !== 'AbortError') setError(e.message) })
+    setError('')
+    if (!all) return undefined
+    const ctl = new AbortController(), cur = all.slice(0, at), k = cur.join(' ')
+    judge({ moves: cur, rating: 1500, ms: 300 }, ctl.signal).then((r) => { if (!ctl.signal.aborted) setRows((x) => ({ ...x, [k]: r })) })
+      .catch((e) => { if (e.name !== 'AbortError' && !ctl.signal.aborted) setError(e.message) })
     return () => ctl.abort()
   }, [all, at])
-  return { sans, an, error, row: all ? rows[all.slice(0, at).join(' ')] : null }
+  return { sans, error, row: all ? rows[all.slice(0, at).join(' ')] : null }
 }
 
 function Reviewed({ game, onClose }) {
@@ -90,6 +81,7 @@ function Reviewed({ game, onClose }) {
   const [here, setHere] = useState(null)          // {key, legal}: what may be played on the board now
   const mine = useTry(moves, guide ? null : line), exploring = Boolean(line) && !guide
   const cur = useMemo(() => (line ? [...moves.slice(0, line.from), ...line.moves.slice(0, line.at)] : moves.slice(0, ply)), [moves, line, ply]), curKey = cur.join(' ')
+  const lines = useLines(cur)
   const goTo = (p) => { setLine(null); setPly(Math.max(0, Math.min(total, p))) }
   const step = (d) => {
     if (!line) goTo(ply + d)
@@ -154,6 +146,8 @@ function Reviewed({ game, onClose }) {
     run().catch((e) => { if (e.name !== 'AbortError' && !ctl.signal.aborted) setWhy({ key: moves.slice(0, ply).join(' '), failed: true }) })
     return () => ctl.abort()
   }, [pos, ply, moves, total, exploring])
+  // a move clicked in the engine lines: put it on the board, on top of what is there
+  const follow = (pv, n) => setLine(line ? { from: line.from, moves: [...line.moves.slice(0, line.at), ...pv], at: line.at + n } : { from: ply, moves: pv, at: n })
   const show = (k, at) => setLine({ k, at, from: ply - told.lines[k].back, moves: told.lines[k].moves.map((m) => m.uci) })
   const shownSan = guide ? told?.lines[line.k]?.moves[line.at - 1]?.san : line ? null : pos?.san[ply - 1]
   const quiet = useRef(true)
@@ -163,10 +157,10 @@ function Reviewed({ game, onClose }) {
   const evals = useMemo(() => { const out = [20]; for (const r of rows) { if (!r) break; out.push(r.score_after) } return out }, [rows])
   const counts = { white: countLabels(rows, true), black: countLabels(rows, false) }
   const row = exploring ? mine.row : rows[ply - 1]
-  const last = cur.at(-1), best = exploring ? mine.an?.best : null
+  const last = cur.at(-1), best = exploring ? lines?.[0]?.uci : null
   const fen = !pos ? undefined : line ? line.moves.slice(0, line.at).reduce(applyUci, pos.fens[line.from]) : pos.fens[ply]
   const san = guide ? shownSan : line ? mine.sans[line.at - 1] : pos?.san[ply - 1]
-  const score = guide ? told?.lines[line.k]?.score : line ? mine.an?.cp ?? mine.row?.score_after ?? evals[line.from] : evals[ply] ?? evals[evals.length - 1]
+  const score = line ? lines?.[0]?.cp ?? mine.row?.score_after ?? evals[line.from] : evals[ply] ?? evals[evals.length - 1]
   const showArrow = row && row.best && row.best !== row.uci && row.label !== 'book'
   const download = () => {
     const a = document.createElement('a')
@@ -193,22 +187,15 @@ function Reviewed({ game, onClose }) {
         </div>
         <aside className="side">
           <div className="review-top">
-            {exploring ? (
-              <div className="trying">
-                <header><b>{mine.an ? formatScore(mine.an.cp) : '…'}</b><span className="muted">Your line</span><button onClick={() => goTo(line.from)}>Back to game</button></header>
-                <ul className="lines">{mine.an?.said.map((l) => <li key={l.uci}><button onClick={() => tryMove(l.uci)} title="Play this move"><b>{formatScore(l.cp)}</b><span>{l.text}</span></button></li>)}</ul>
-              </div>
-            ) : (
-              <>
-                <div className="scores">
-                  {['white', 'black'].map((s) => { const a = accuracyOf(rows, s === 'white'); return <div key={s}><span className={`swatch ${s}`} /><Count to={a} /><span className="muted small">{s === 'white' ? 'White' : 'Black'}</span></div> })}
-                </div>
-                <EvalGraph evals={evals} total={total + 1} rows={rows} ply={ply} onPick={goTo} />
-              </>
-            )}
+            <div className="scores">
+              {line ? <><div><b>{lines?.[0] ? formatScore(lines[0].cp) : '…'}</b><span className="muted small">{guide ? told?.lines[line.k]?.title : 'Your line'}</span></div><button className="back" onClick={() => (guide ? setLine(null) : goTo(line.from))}>Back to game</button></>
+                : ['white', 'black'].map((s) => { const a = accuracyOf(rows, s === 'white'); return <div key={s}><span className={`swatch ${s}`} /><Count to={a} /><span className="muted small">{s === 'white' ? 'White' : 'Black'}</span></div> })}
+            </div>
+            <EvalGraph evals={evals} total={total + 1} rows={rows} ply={ply} onPick={goTo} />
             <div className={`progress ${ready < total && !error ? '' : 'done'}`} role="progressbar" aria-label="Review" aria-valuenow={ready} aria-valuemax={total}><i style={{ transform: `scaleX(${ready / total})` }} /></div>
           </div>
           {(error || mine.error) && <p className="error">{error || mine.error} <button className="text" onClick={() => setAgain((a) => a + 1)}>Try again</button></p>}
+          <Lines lines={lines} ply={cur.length} onPick={follow} />
           <div className="why-slot">{!row ? null : exploring ? <div className="say explain"><h2><span className="tag" style={{ '--sign': LABEL[row.label].color }}><Sign label={row.label} /></span>{row.san}<span>{LABEL[row.label].name}</span></h2><p>{row.text}</p></div>
             : <Explain key={ply} row={row} why={told?.points ? told : null} failed={told?.failed} ply={ply} shown={guide ? { k: line.k, at: line.at } : null} onShow={show} />}</div>
           <Moves sans={pos?.san || []} reviews={rows} ply={line ? -1 : ply} onPick={goTo} branch={exploring ? { from: line.from, sans: mine.sans.slice(0, line.moves.length), at: line.at, onPick: (at) => setLine({ ...line, at }) } : null} />

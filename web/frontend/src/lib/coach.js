@@ -9,6 +9,8 @@ const cache = new Map()
 const key = (fen, moves) => `${fen || ''}|${moves.join(' ')}`
 const keep = (k, t, lines) => { cache.delete(k); cache.set(k, { ...t, asked: lines }); if (cache.size > 60) cache.delete(cache.keys().next().value) }
 const scout = new Stockfish()            // a second one, only for hints, so nothing else can hold them up
+const liner = new Stockfish()            // a third, for the engine lines in Game Review
+export const thinkLines = (moves, ms, signal) => liner.search({ moves, ms, lines: 3, signal })
 export const wake = () => { brain.boot().catch(() => {}); scout.boot().catch(() => {}) }
 
 /** Think about a position, or reuse what is known about it. */

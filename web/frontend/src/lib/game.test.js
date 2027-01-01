@@ -44,6 +44,7 @@ describe('whiteShare / formatScore', () => {
     expect(formatScore(135)).toBe('+1.4')
     expect(formatScore(-250)).toBe('-2.5')
     expect([99974, -99997, 100000].map(formatScore)).toEqual(['M13', '-M2', '#'])
+  expect([-3, 0, 4].map(formatScore)).toEqual(['0.0', '0.0', '0.0'])
     expect(formatScore(null)).toBe('0.0')
   })
 })
