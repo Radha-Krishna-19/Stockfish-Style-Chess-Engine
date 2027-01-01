@@ -190,7 +190,7 @@ cg-board square.current-premove, cg-board square.premove-dest { background: rgba
 .toolbar { display: flex; align-items: center; gap: 4px; } .toolbar button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 40px; min-height: 40px; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: var(--dim); font-weight: 700; font-size: 14.5px; } .toolbar button:hover:not(:disabled) { color: #fff; background: var(--raise-2); }
 
 /* Game Review: why the move got its label, the lines that prove it, the pattern */
-.why-slot { flex: 0 0 43% !important; min-height: 0; overflow: auto; border-radius: 8px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #b9b7ae transparent; }
+.why-slot { flex: 0 0 50% !important; min-height: 0; overflow: auto; border-radius: 8px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #b9b7ae transparent; }
 .why-slot:has(.explain) { background: var(--paper); }
 .explain { display: grid; gap: 10px; align-content: start; background: none; animation: none; } .explain > * { animation: rise .25s var(--out); }
 .explain h2 { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 800; } .explain h2 > span:last-child { color: var(--dim); font-weight: 600; font-size: 15px; }
@@ -363,7 +363,7 @@ h1, h2, .scores b, .tally b, .bench dd { font-variant-numeric: lining-nums; }
 /* a short laptop window */
 @media (min-width: 901px) and (max-height: 700px) {
   :root { --row: 42px; }
-  .side { gap: 9px; } .side.setup { gap: 0; } .why-slot { flex-basis: 40% !important; } .review-top { height: 112px; } .review-top .graph { height: 56px; }
+  .side { gap: 9px; } .side.setup { gap: 0; } .why-slot { flex-basis: 47% !important; } .review-top { height: 112px; } .review-top .graph { height: 56px; }
   .face { width: 34px; height: 34px; } .start { padding-block: 8px 14px; gap: 10px; } .go.big { min-height: 54px; font-size: 21px; }
  
 }

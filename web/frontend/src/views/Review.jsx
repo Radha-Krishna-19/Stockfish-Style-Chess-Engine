@@ -168,13 +168,11 @@ function Reviewed({ game, onClose }) {
   const san = guide ? shownSan : line ? mine.sans[line.at - 1] : pos?.san[ply - 1]
   const score = guide ? told?.lines[line.k]?.score : line ? mine.an?.cp ?? mine.row?.score_after ?? evals[line.from] : evals[ply] ?? evals[evals.length - 1]
   const showArrow = row && row.best && row.best !== row.uci && row.label !== 'book'
-  const next = (keys) => { for (let k = 1; k <= total; k++) { const i = (ply + k - 1) % total; if (rows[i] && keys.includes(rows[i].label)) { goTo(i + 1); return } } }
   const download = () => {
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([toPgn(pos.san, { white: 'White', black: 'Black' })], { type: 'application/x-chess-pgn' }))
     a.download = 'game.pgn'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }
-  const turning = rows.some((r) => r && ['mistake', 'miss', 'blunder'].includes(r.label))
 
   return (
     <>
@@ -213,7 +211,6 @@ function Reviewed({ game, onClose }) {
           {(error || mine.error) && <p className="error">{error || mine.error} <button className="text" onClick={() => setAgain((a) => a + 1)}>Try again</button></p>}
           <div className="why-slot">{!row ? null : exploring ? <div className="say explain"><h2><span className="tag" style={{ '--sign': LABEL[row.label].color }}><Sign label={row.label} /></span>{row.san}<span>{LABEL[row.label].name}</span></h2><p>{row.text}</p></div>
             : <Explain key={ply} row={row} why={told?.points ? told : null} failed={told?.failed} ply={ply} shown={guide ? { k: line.k, at: line.at } : null} onShow={show} />}</div>
-          <div className="row"><button disabled={!turning} onClick={() => next(['mistake', 'miss', 'blunder'])}>Next mistake</button><button disabled={!rows.some((r) => r && ['brilliant', 'brave'].includes(r.label))} onClick={() => next(['brilliant', 'brave'])}>Next sacrifice</button></div>
           <Moves sans={pos?.san || []} reviews={rows} ply={line ? -1 : ply} onPick={goTo} branch={exploring ? { from: line.from, sans: mine.sans.slice(0, line.moves.length), at: line.at, onPick: (at) => setLine({ ...line, at }) } : null} />
           <div className="tools"><button onClick={onClose}><Icon name="plus" size={20} /><span>Another</span></button><button onClick={() => setFlip(!flip)}><Icon name="flip" size={20} /><span>Flip</span></button><button onClick={download} disabled={!pos}><Icon name="save" size={20} /><span>PGN</span></button></div>
         </aside>

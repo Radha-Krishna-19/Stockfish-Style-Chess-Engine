@@ -316,7 +316,7 @@ def explain(board, move, row, before, after=None, taken=None, threat=None, back=
             t = tail()
             t["title"] = f"If {them} declines"
             lines.append(t)
-            if taken and taken.score - mine(after) >= 40:
+            if taken and taken.score - mine(after) >= 100:            # a quick search can be off by half a pawn
                 points.append(f"{them} does better not to take.")
         if label == "brave":
             points.append(f"With perfect defence it costs {(best - played) / 100:.1f} pawns, but the defender has to find it.")
