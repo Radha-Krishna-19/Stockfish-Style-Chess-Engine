@@ -126,3 +126,18 @@ export async function trapFor({ moves, rating }, signal) {
   asked.set(k, out); if (asked.size > 60) asked.delete(asked.keys().next().value)
   return out
 }
+
+/** A line worth seeing from one of your own positions: as long as one move is clearly best, the line goes on. Null if it is
+ * over too soon. {moves}: yours first, ending with a move of yours. */
+export async function lineFrom(fen, want, signal) {
+  const moves = []
+  for (let i = 0; i < want; i++) {
+    const t = await scout.search({ fen, moves, ms: 260, lines: 2, signal }), [a, b] = t.lines
+    if (!a || a.score < 150 || (b && a.score - b.score < 130)) break
+    moves.push(a.uci)
+    if (a.score >= 99998 || !a.pv[1] || i === want - 1) break
+    moves.push(a.pv[1])
+  }
+  if (moves.length % 2 === 0) moves.pop()
+  return moves.length >= 3 ? moves : null
+}

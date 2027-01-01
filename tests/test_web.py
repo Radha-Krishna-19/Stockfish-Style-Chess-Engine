@@ -251,3 +251,13 @@ def test_zero_does_not_blunder_in_a_lesson():
     for _ in range(3):
         r = client.post("/api/zero/move", json={"moves": game, "opening": "Italian Game", "sims": 40}).json()
         assert r["move"] in ("f6d7", "f6e4", "f6g8")
+
+
+def test_training_positions_can_be_chosen_by_length_kind_and_phase():
+    for deep in (2, 4, 6):
+        p = client.post("/api/train/next", json={"set": "puzzles", "rating": 1200, "deep": deep}).json()
+        assert p["kind"] == "line" and len(p["moves"]) == 2 * deep
+    for kind in ("line", "trap"):
+        assert client.post("/api/train/next", json={"set": "tal", "kind": kind}).json()["kind"] == kind
+    for phase in ("opening", "middlegame", "endgame"):
+        assert client.post("/api/train/next", json={"set": "puzzles", "phase": phase}).json()["phase"] == phase

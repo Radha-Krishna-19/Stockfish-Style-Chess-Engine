@@ -897,7 +897,8 @@ def _pool(name):
         rows = _training_set("puzzles")
     else:
         rows = _training_set("sacrifices")
-    out = [(r, {"id": i, "kind": "line", "fen": fen, "moves": moves.split(), "rating": r}) for i, fen, moves, r, _ in rows]
+    out = [(r, {"id": i, "kind": "line", "fen": fen, "moves": moves.split(), "rating": r, "phase": next((t for t in tags.split() if t in ("opening", "middlegame", "endgame")), None)})
+           for i, fen, moves, r, tags in rows]
     if name == "tal":
         for i, fen, trap, best, line, tempting, _, _ in _training_set("traps"):
             r = _trap_rating(tempting)
@@ -909,15 +910,23 @@ class NextPuzzle(BaseModel):
     set: str = Field(pattern="^(puzzles|tal)$")
     rating: int = Field(default=1200, ge=100, le=3500)
     seen: list[str] = Field(default_factory=list, max_length=2000)
+    deep: int | None = Field(default=None, ge=2, le=6)               # only lines with this many moves of yours
+    kind: str | None = Field(default=None, pattern="^(line|trap)$")
+    phase: str | None = Field(default=None, pattern="^(opening|middlegame|endgame)$")
 
 
 @app.post("/api/train/next")
 def next_puzzle(req: NextPuzzle):
     """A position near your rating that you have not seen. In the Tal set, one in three is a trap."""
     seen = set(req.seen)
-    pool = [x for x in _pool(req.set) if x[1]["id"] not in seen] or _pool(req.set)
-    if req.set == "tal":
-        kind = "trap" if random.random() < 0.36 else "line"
+    every = _pool(req.set)
+    if req.phase:
+        every = [x for x in every if x[1].get("phase") == req.phase] or every
+    if req.deep:
+        every = [x for x in every if x[1]["kind"] == "line" and len(x[1]["moves"]) // 2 == req.deep] or every
+    pool = [x for x in every if x[1]["id"] not in seen] or every
+    if req.set == "tal" and not req.deep:
+        kind = req.kind or ("trap" if random.random() < 0.36 else "line")
         pool = [x for x in pool if x[1]["kind"] == kind] or pool
     near = sorted(pool, key=lambda x: abs(x[0] - req.rating))[:40]
     return random.choice(near)[1]

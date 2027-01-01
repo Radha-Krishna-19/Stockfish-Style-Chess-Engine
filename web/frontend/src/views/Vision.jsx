@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Frame } from '../components/Drill'
 import Elo from '../components/Elo'
 import Grid from '../components/Grid'
 import Icon from '../components/Icon'
-import { nextPuzzle, positionOf, talGames } from '../lib/api'
-import { sideToMove, START_FEN } from '../lib/game'
+import { positionOf, talGames } from '../lib/api'
+import { START_FEN } from '../lib/game'
+import { SEE } from '../lib/ahead'
 import { glide } from '../lib/motion'
 import { newGame } from '../lib/newgame'
 import { MAX } from '../lib/opponents'
 import { sound } from '../lib/sound'
 import { useStored } from '../lib/store'
-import { RATE, rate } from '../lib/tal'
 import { FILES, hearing, hops, isLight, journey, mark, NAMES, nextSquare, pieces, question, route, weak, whyColour } from '../lib/vision'
 import { pieceSrc } from '../lib/theme'
+import Ahead from './Ahead'
 import { Sides } from './Setup'
 
 const FIRST = { seen: {}, best: {}, level: {} }
@@ -22,7 +24,7 @@ const DRILLS = [
   ['colour', 'Light or dark?', 'No board to help you.'],
   ['path', 'Piece paths', 'Walk a knight across in your head.'],
   ['hear', 'Follow the game', 'Read the moves, then say what stands where.'],
-  ['ahead', 'See ahead', 'The pieces stay put. Find the move at the end of the line.'],
+  ['ahead', 'See ahead', 'The pieces stay put. Find every move in your head.'],
   ['blind', 'Blindfold game', 'A whole game, with the pieces fading away.'],
 ]
 const sleep = (ms) => new Promise((ok) => { setTimeout(ok, ms) })
@@ -45,7 +47,8 @@ function Menu({ data, onOpen }) {
   // the board is your map: squares turn green as you learn them, red where you slip
   const known = Object.fromEntries(Object.entries(data.seen).map(([s, [a, b]]) => [s, b >= 1 ? 0 : Math.min(1, a / 4)])), bad = weak(data.seen)
   const learned = Object.values(known).filter((v) => v === 1).length
-  const score = (k) => (k === 'path' || k === 'hear' ? data.level[k] && `Level ${data.level[k] + 1}` : data.best[k])
+  const [see] = useStored('ahead', SEE)
+  const score = (k) => (k === 'ahead' ? see.see > 1 && `${see.see} moves` : k === 'path' || k === 'hear' ? data.level[k] && `Level ${data.level[k] + 1}` : data.best[k])
   return (
     <section className="stage">
       <span className="evalbar-gap" />
@@ -58,12 +61,6 @@ function Menu({ data, onOpen }) {
     </section>
   )
 }
-
-const Head = ({ title, onBack }) => <div className="panel-title"><button className="icon-btn" aria-label="Back to Vision" onClick={onBack}><Icon name="prev" /></button><h1>{title}</h1></div>
-const Frame = ({ board, children, foot, ...head }) => (
-  <section className="stage"><span className="evalbar-gap" /><div className="board-col">{board}</div>
-    <aside className="side setup"><Head {...head} /><div className="solve vision">{children}</div><div className="solve-foot">{foot}</div></aside></section>
-)
 
 // ------------------------------------------------------------------ a minute of squares
 function Sprint({ kind, data, save, onBack, title }) {
@@ -219,58 +216,6 @@ function Hear({ data, save, onBack, title }) {
       {state === 'ask' && q.kind === 'where' && <p className="muted">Tap the square.</p>}
       {over && <><p>{state === 'right' ? 'Right.' : q.kind === 'where' ? <>It is on <b>{q.square}</b>.</> : <><b>{label(q.piece)}</b>.</>} This is the real position after {job.sans.length} half-moves.</p><p className="muted">{job.foe}: {job.sans.map((s, i) => (i % 2 ? s : `${i / 2 + 1}.${s}`)).join(' ')}</p></>}
       <p className="muted">Level {level + 1}{hearing(level).empty ? ', on an empty board' : ''}</p>
-    </Frame>
-  )
-}
-
-// ------------------------------------------------------------------ see ahead
-function Ahead({ save, onBack, title }) {
-  const [score, setScore] = useStored('rate.ahead', { ...RATE, r: 900 })
-  const [p, setP] = useState(null)               // {fen, side, sans, last, from, end}
-  const [from, setFrom] = useState(null)
-  const [state, setState] = useState('you')      // you | right | wrong
-  const [error, setError] = useState('')
-  const now = useRef(score), alive = useRef(true)
-  now.current = score
-  const load = useCallback(async () => {
-    setP(null); setFrom(null); setState('you'); setError('')
-    try {
-      let z = null
-      for (let i = 0; i < 12 && !z; i++) { const c = await nextPuzzle(Math.random() < 0.4 ? 'tal' : 'puzzles', now.current.r, now.current.seen); if (c.kind === 'line' && c.moves.length >= 4) z = c }
-      if (!z) throw new Error('No position fits right now.')
-      const line = z.moves.slice(0, now.current.r < 1200 ? 4 : Math.min(6, z.moves.length))        // what you must imagine: 2 moves, later 4
-      const r = await positionOf({ fen: z.fen, moves: line })
-      if (!alive.current) return
-      setP({ z, fen: r.fens[1], side: sideToMove(r.fens[1]), sans: r.san.slice(1, -1), lastSan: r.san.at(-1), last: line.at(-1), end: r.fens.at(-1), mid: r.fens.at(-2), lead: z.moves[0], no: Number(r.fens[1].split(' ')[5]) })
-    } catch (e) { if (alive.current) setError(e.message) }
-  }, [])
-  useEffect(() => { alive.current = true; load(); return () => { alive.current = false } }, [load])
-  const done = (ok) => { sound(ok ? 'capture' : 'move'); setState(ok ? 'right' : 'wrong'); const s = rate(now.current, p.z, ok); setScore(s); save((d) => ({ best: { ...d.best, ahead: Math.max(d.best.ahead || 0, s.r) } })) }
-  // any mate will do at the end, not only the one in the book
-  const settle = async (uci) => {
-    if (uci === p.last.slice(0, 4)) { done(true); return }
-    let ok = false
-    if (p.lastSan.endsWith('#')) { try { ok = (await positionOf({ fen: p.mid, moves: [uci] })).result === 'checkmate' } catch { /* not a legal move */ } }
-    if (alive.current) done(ok)
-  }
-  const pick = (s) => { if (state !== 'you') return; if (!from) { setFrom(s); sound('move', 0.4) } else if (from === s) setFrom(null); else settle(from + s) }
-  const over = state !== 'you'
-  const text = useMemo(() => { if (!p) return ''; let n = p.no, white = p.side === 'white'; return p.sans.map((s, i) => { const t = white ? `${n}.${s}` : i ? s : `${n}…${s}`; if (!white) n++; white = !white; return t }).join(' ') }, [p])
-  const marks = {}
-  if (p && !over) { marks[p.lead.slice(0, 2)] = 'was'; marks[p.lead.slice(2, 4)] = 'was' }
-  if (from) marks[from] = 'lit'
-  if (over) { marks[p.last.slice(0, 2)] = 'right'; marks[p.last.slice(2, 4)] = 'right' }
-  return (
-    <Frame title={title} onBack={onBack} board={<Grid coords orientation={p?.side || 'white'} pieces={p ? pieces(over ? p.end : p.fen) : {}} marks={marks} onPick={p && !over ? pick : undefined} />}
-      foot={over ? <button className="go big" onClick={load} autoFocus>Next</button> : <div className="tools"><button onClick={() => done(false)} disabled={!p}><Icon name="eye" size={20} /><span>Show me</span></button></div>}>
-      {error ? <p className="error">{error} <button className="text" onClick={load}>Try again</button></p> : !p ? <p className="muted">Setting up the board…</p> : (
-        <>
-          <p>Imagine these moves. The pieces stay where they are.</p>
-          <p className="line-ahead">{text}</p>
-          {!over ? <p><b>What does {p.side === 'white' ? 'White' : 'Black'} play now?</b> {from ? `From ${from} to…` : 'Tap the square the piece will be on by then, then where it goes.'}</p>
-            : <p><b>{state === 'right' ? 'Right: ' : 'It was '}{p.lastSan}{p.lastSan.endsWith('#') ? '' : '.'}</b>{p.lastSan.endsWith('#') ? ', checkmate.' : ''} The board now shows the end of the line.</p>}
-        </>)}
-      <div className="score"><div><b>{score.r}</b><span>Rating</span></div><div><b>{score.streak}</b><span>Streak</span></div></div>
     </Frame>
   )
 }

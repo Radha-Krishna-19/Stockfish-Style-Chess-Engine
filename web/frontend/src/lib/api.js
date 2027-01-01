@@ -32,7 +32,7 @@ export const zeroInfo = () => get('/api/zero')
 export const trainingState = () => get('/api/zero/training')
 export const startTraining = (minutes) => post('/api/zero/training/start', { minutes })
 export const stopTraining = () => post('/api/zero/training/stop', {})
-export const nextPuzzle = (set, rating, seen) => post('/api/train/next', { set, rating, seen })
+export const nextPuzzle = (set, rating, seen, more) => post('/api/train/next', { set, rating, seen, ...more })
 export const endgame = (body, signal) => post('/api/endgame', body, signal)
 let tal
 export const talGames = () => (tal ||= get('/api/train/tal').then((r) => r.games).catch((e) => { tal = null; throw e }))
