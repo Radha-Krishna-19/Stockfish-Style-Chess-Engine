@@ -25,7 +25,7 @@ function ready() {
 const first = () => { if (on) try { ready()?.catch(() => {}) } catch { /* audio unavailable */ } }
 if (typeof window !== 'undefined') for (const e of ['pointerdown', 'keydown']) window.addEventListener?.(e, first, { capture: true, passive: true })
 
-export async function sound(kind = 'move') {
+export async function sound(kind = 'move', level = 1) {
   if (!on) return
   try {
     ready()
@@ -34,7 +34,8 @@ export async function sound(kind = 'move') {
     last = i
     const src = ctx.createBufferSource()
     src.buffer = await load(TAKES[kind] > 1 ? kind + i : kind)
-    src.connect(out); src.start()
+    const quiet = ctx.createGain(); quiet.gain.value = level
+    src.connect(quiet).connect(out); src.start()
   } catch { /* audio unavailable */ }
 }
 export const soundFor = (san, over) => sound(over ? 'end' : san.includes('+') ? 'check' : san.includes('x') ? 'capture' : 'move')

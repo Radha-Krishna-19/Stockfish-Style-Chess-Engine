@@ -4,9 +4,10 @@ import { guide, Keys, Others, short } from '../components/Coach'
 import Icon from '../components/Icon'
 import Moves, { Comment } from '../components/Moves'
 import Player, { YOU } from '../components/Player'
+import { COST, next as nextPremove } from '../lib/premove'
 import { positionOf } from '../lib/api'
 import { judge, scoutBest, study, wake } from '../lib/coach'
-import { applyUci, captured, moveFor, resultText, START_FEN } from '../lib/game'
+import { applyUci, captured, resultText, START_FEN } from '../lib/game'
 import { glide, useCount } from '../lib/motion'
 import { CLOCKS, rematch } from '../lib/newgame'
 import { find, obvious, pause, peerRating, reply, verify } from '../lib/opponents'
@@ -41,15 +42,15 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
   const [view, setView] = useState(null)          // null = live, else a ply to look back at
   const [draw, setDraw] = useState(null)          // what the coach is pointing at
   const [flip, setFlip] = useState(false)
-  const [premove, setPremove] = useState(null)
+  const [queue, setQueue] = useState(NONE)          // premoves waiting for your turn
   const [resume, setResume] = useState(0)
   const [asking, setAsking] = useState(false)     // really resign?
   const [card, setCard] = useState(true)          // the result card, until you close it
   const [says, setSays] = useState(null)          // what the opponent just said
   const [time, setTime] = useState(() => read('clock', { white: 0, black: 0 }))
-  const gRef = useRef(g), premoveRef = useRef(null), heard = useRef(g.moves.length), timeRef = useRef(time)
+  const gRef = useRef(g), queueRef = useRef(NONE), heard = useRef(g.moves.length), timeRef = useRef(time)
   const chance = useRef(null), heardAt = useRef(g.moves.length)
-  gRef.current = g; premoveRef.current = premove; timeRef.current = time
+  gRef.current = g; queueRef.current = queue; timeRef.current = time
 
   const clock = CLOCKS.find((c) => c[0] === g.clockId)
   const n = g.moves.length
@@ -129,8 +130,17 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
         push(r.move, r.options)
         return
       }
-      const pre = premoveRef.current
-      if (pre) { setPremove(null); const uci = moveFor(p.legal, pre.from, pre.to); if (uci) { push(uci); return } }
+      if (queueRef.current.length) {
+        const pre = nextPremove(queueRef.current, p.legal, here, human)
+        setQueue(pre.rest)
+        if (pre.uci) {
+          // each premove costs a tenth of a second; with less than that left, time runs out first
+          const after = clock[2] ? timeRef.current[human] - COST : 1
+          if (clock[2] && count > 1) setTime((t) => ({ ...t, [human]: Math.max(0, after) }))
+          if (after > 0) push(pre.uci); else patch(() => ({ ended: { text: 'on time', winner: other(human) } }))
+          return
+        }
+      }
       const onLook = (l) => {
         if (signal.aborted) return
         chance.current = l.sacrifice?.verdict === 'sound' ? { count, ...l.sacrifice } : null
@@ -187,7 +197,7 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
   // --------------------------------------------------------------- your actions
   const back = () => {
     const keep = Math.max(g.start?.length || 0, n - (warn || pos?.turn !== human ? 1 : 2))
-    setWarn(null); setThinking(false); setPremove(null); heard.current = keep
+    setWarn(null); setThinking(false); setQueue(NONE); heard.current = keep
     tell('undo')
     patch((x) => ({ moves: x.moves.slice(0, keep), reviews: Object.fromEntries(Object.entries(x.reviews).filter(([k]) => Number(k) < keep)) }))
   }
@@ -199,6 +209,7 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
   useEffect(() => {
     const k = (e) => {
       if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return
+      if (e.key === 'Escape' && queue.length) setQueue(NONE)
       const at = view ?? n, to = { ArrowLeft: at - 1, ArrowRight: at + 1, ArrowUp: 0, ArrowDown: n }[e.key]
       if (to === undefined) return
       go(to); e.preventDefault()
@@ -278,7 +289,7 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
         <div className="board-box">
           <Board fen={pos ? fen : undefined} fallen={ended && winner && !/time/.test(g.ended?.text || '') ? other(winner) : null} orientation={orientation} legal={myTurn ? pos.legal : NONE} turn={fen.split(' ')[1] === 'b' ? 'black' : 'white'} inCheck={Boolean(pos?.san[ply - 1]?.match(/[+#]/))}
             lastMove={g.moves[ply - 1]} canMove={(c) => myTurn && c === human[0]} onMove={(uci) => { setLook(null); setDraw(null); push(uci) }}
-            arrows={arrows} marks={marks} badges={badges} premoveFor={canPremove ? human : null} premove={live ? premove : null} onPremove={setPremove} />
+            arrows={arrows} marks={marks} badges={badges} premoveFor={canPremove ? human : null} queue={canPremove ? queue : NONE} onQueue={(q) => { if (q.length > queue.length) sound('move', 0.45); setQueue(q) }} />
           {ended && card && (
             <div className={`finish ${winner ? 'after' : ''}`} role="dialog" aria-label="Game over">
               <div className={`finish-head ${outcome}`}><h2>{outcome === 'win' ? 'You won!' : outcome === 'loss' ? `${foe} won` : 'Draw'}</h2><p>{how}</p><button className="icon-btn" aria-label="Close" onClick={() => setCard(false)}><Icon name="close" /></button></div>

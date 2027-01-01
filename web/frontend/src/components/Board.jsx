@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Chessground } from 'chessground'
 import 'chessground/assets/chessground.base.css'
 import { moveFor, START_FEN } from '../lib/game'
+import { ahead, asCastle, reach } from '../lib/premove'
 import { calm, changed } from '../lib/motion'
 import { LABEL } from '../lib/review'
 import Arrows from './Arrows'
@@ -46,9 +48,9 @@ function dropIn(board) {
  * The board Lichess uses (Chessground), fed by React.
  * legal (UCI list) and canMove(colourLetter) decide what the user may do. onMove(uci) gets a
  * legal move; promotions ask which piece first. While the opponent thinks, premoveFor names
- * the colour that may queue a move, and onPremove gets {from, to} or null.
+ * the colour that may queue moves; `queue` holds them (UCI) and onQueue gets the new list.
  */
-export default function Board({ fen, orientation = 'white', legal = NONE, canMove = () => false, onMove, lastMove, inCheck, turn = 'white', arrows = [], marks, badges = [], premoveFor = null, premove = null, onPremove, fallen = null }) {
+export default function Board({ fen, orientation = 'white', legal = NONE, canMove = () => false, onMove, lastMove, inCheck, turn = 'white', arrows = [], marks, badges = [], premoveFor = null, queue = NONE, onQueue, fallen = null }) {
   const el = useRef(null), cg = useRef(null), now = useRef({})
   const [promo, setPromo] = useState(null)        // {from, to}
   const [drawn, setDrawn] = useState(NONE)        // your own right-click arrows and squares
@@ -56,13 +58,16 @@ export default function Board({ fen, orientation = 'white', legal = NONE, canMov
   const [opening, setOpening] = useState(!opened && !calm())      // the wave, once per visit
   const [look] = useLook()
   const mover = premoveFor || (['w', 'b'].map((c) => (full[c] === turn && canMove(c) ? full[c] : null)).find(Boolean) ?? undefined)
-  now.current = { legal, onMove, onPremove }
+  const real = fen || last?.fen || START_FEN, planned = queue.join(' ')
+  const shown = useMemo(() => (premoveFor && planned ? ahead(real, planned.split(' '), premoveFor).fen : real), [real, planned, premoveFor])
+  now.current = { legal, onMove, onQueue, queue, premoveFor, shown }
 
   const dests = useMemo(() => {
+    if (premoveFor) return reach(shown, premoveFor)
     const m = new Map()
     for (const u of legal) { const a = u.slice(0, 2), b = u.slice(2, 4); if (!m.has(a)) m.set(a, []); if (!m.get(a).includes(b)) m.get(a).push(b) }
     return m
-  }, [legal])
+  }, [legal, premoveFor, shown])
 
   // laid out before the first paint, so a new page never shows an empty board
   useLayoutEffect(() => {
@@ -75,7 +80,13 @@ export default function Board({ fen, orientation = 'white', legal = NONE, canMov
         free: false,
         events: {
           after: (from, to) => {
-            const { legal: l, onMove: go } = now.current
+            const { legal: l, onMove: go, queue: q, onQueue: add, premoveFor: side, shown: f } = now.current
+            if (side) {
+              const uci = asCastle(f, side, from + to)
+              if (cg.current.state.pieces.get(to)?.role === 'pawn' && /[18]/.test(to[1])) setPromo({ from, to, queued: true })
+              else flushSync(() => add?.([...q, uci]))          // at once: the next premove may be milliseconds away
+              return
+            }
             if (l.includes(from + to + 'q')) { setPromo({ from, to }); return }
             const uci = moveFor(l, from, to)
             if (uci) go?.(uci)
@@ -83,10 +94,24 @@ export default function Board({ fen, orientation = 'white', legal = NONE, canMov
         },
       },
       drawable: { eraseOnClick: true, onChange: (l) => setDrawn([...l]) },
-      premovable: { events: { set: (from, to) => now.current.onPremove?.({ from, to }), unset: () => now.current.onPremove?.(null) } },
+      premovable: { enabled: false },
     })
+    // a right click takes back every premove; with none waiting it draws, as always
+    const press = (e) => {
+      const { queue: q, onQueue: set, premoveFor: side } = now.current, s = cg.current.state
+      if (!side) return
+      const p = e.touches?.[0] || e, key = cg.current.getKeyAtDomPos([p.clientX, p.clientY]), mine = key && s.pieces.get(key)?.color === side
+      if (e.button === 2 && q.length) { e.stopPropagation(); e.preventDefault(); cg.current.selectSquare(null); flushSync(() => { setPromo(null); set([]) }); return }
+      if (e.button === 2) return
+      // pressing another of your pieces picks that one up; only a drag premoves onto your own piece
+      if (mine && s.selected && s.selected !== key) cg.current.selectSquare(null)
+      // no right button on a phone: touch an empty square instead
+      else if (e.touches && q.length && !mine && !s.selected) set([])
+    }
+    const box = el.current
+    box.addEventListener('mousedown', press, true); box.addEventListener('touchstart', press, { capture: true, passive: true })
     opened = true
-    return () => cg.current.destroy()
+    return () => { box.removeEventListener('mousedown', press, true); box.removeEventListener('touchstart', press, true); cg.current.destroy() }
   }, [])
   useLayoutEffect(() => {
     if (!opening) return undefined
@@ -99,23 +124,21 @@ export default function Board({ fen, orientation = 'white', legal = NONE, canMov
   const top = badges.find((b) => lastMove && b.square === lastMove.slice(2, 4))
   const tints = JSON.stringify(top ? pair(lastMove).map((s) => [s, `sign-${top.label}`]) : [])
   useLayoutEffect(() => {
-    if (!premove && cg.current.state.premovable.current) cg.current.cancelPremove()
     // no position yet means: keep showing the last one
-    const next = fen || last?.fen || START_FEN, turned = cg.current.state.orientation !== orientation
+    const next = shown, turned = cg.current.state.orientation !== orientation
     // a whole new position takes a little longer than a move
     const far = !opening && changed(cg.current.getFen(), next) > 5
-    last = { fen: next, orientation }
+    last = { fen: real, orientation }
     cg.current.set({
       animation: { duration: far ? 460 : 180, enabled: !calm() },
-      fen: next, orientation, turnColor: turn || 'white', check: inCheck ? turn : false, lastMove: pair(lastMove),
-      highlight: { custom: new Map([...JSON.parse(tints), ...Object.keys(marks || {}).map((s) => [s, 'pointed']), ...drawn.filter((d) => !d.dest).map((d) => [d.orig, 'drawn'])]) },
-      movable: { color: mover, dests: premoveFor ? new Map() : dests },
-      premovable: { enabled: Boolean(premoveFor) },
+      fen: next, orientation, turnColor: premoveFor || turn || 'white', check: inCheck && !planned ? turn : false, lastMove: pair(lastMove),
+      highlight: { custom: new Map([...JSON.parse(tints), ...(premoveFor && planned ? planned.split(' ').flatMap(pair).map((s) => [s, 'queued']) : []), ...Object.keys(marks || {}).map((s) => [s, 'pointed']), ...drawn.filter((d) => !d.dest).map((d) => [d.orig, 'drawn'])]) },
+      movable: { color: mover, dests },
       drawable: { shapes: [...drawn] },          // setting a position would otherwise wipe what you drew
     })
     if (!lastMove) cg.current.set({ lastMove: [] })
     if (turned && !opening && !calm()) requestAnimationFrame(() => { const b = el.current?.querySelector('cg-board'); if (b) turnAround(b) })
-  }, [fen, orientation, turn, inCheck, lastMove, marks, mover, dests, premoveFor, premove, drawn, tints, again])
+  }, [fen, orientation, turn, inCheck, lastMove, marks, mover, dests, premoveFor, real, shown, planned, drawn, tints, again])
 
   // the king of the side that lost falls over
   useEffect(() => {
@@ -136,7 +159,7 @@ export default function Board({ fen, orientation = 'white', legal = NONE, canMov
     return { left: `${((orientation === 'white' ? f : 7 - f) + 1) * 12.5}%`, top: `${(orientation === 'white' ? 7 - r : r) * 12.5}%` }
   }
   const { className, style } = skin(look)
-  const side = turn === 'white' ? 'w' : 'b'
+  const side = (promo?.queued && premoveFor ? premoveFor : turn) === 'white' ? 'w' : 'b'
   return (
     <div className="board-wrap">
       <div ref={el} className={`${className} manipulable`} style={style} />
@@ -150,7 +173,7 @@ export default function Board({ fen, orientation = 'white', legal = NONE, canMov
         <div className="promo-back" onClick={() => { setPromo(null); setAgain((n) => n + 1) }}>
           <div className={`promo ${(promo.to[1] === '8') === (orientation === 'white') ? '' : 'low'}`} style={{ left: `calc(${at(promo.to).left} - 12.5%)` }} role="dialog" aria-label="Promote pawn to">
             {['q', 'n', 'r', 'b'].map((p) => (
-              <button key={p} autoFocus={p === 'q'} onClick={(e) => { e.stopPropagation(); onMove?.(promo.from + promo.to + p); setPromo(null) }} aria-label={{ q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight' }[p]}>
+              <button key={p} autoFocus={p === 'q'} onClick={(e) => { e.stopPropagation(); if (promo.queued) onQueue?.([...queue, promo.from + promo.to + p]); else onMove?.(promo.from + promo.to + p); setPromo(null) }} aria-label={{ q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight' }[p]}>
                 <img src={pieceSrc(side + p.toUpperCase())} alt="" />
               </button>
             ))}
