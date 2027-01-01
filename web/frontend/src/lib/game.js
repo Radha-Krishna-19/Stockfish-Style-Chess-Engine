@@ -51,7 +51,7 @@ export const sideToMove = (fen) => (fen.split(' ')[1] === 'b' ? 'black' : 'white
 
 export function formatScore(cp) {
   if (cp === null || cp === undefined) return '0.0'
-  if (Math.abs(cp) >= 20000) return cp > 0 ? 'Mate' : '-Mate'
+  if (Math.abs(cp) >= 20000) { const n = Math.ceil((100000 - Math.abs(cp)) / 2); return n < 1 ? '#' : `${cp > 0 ? '' : '-'}M${n}` }       // M3: mate in three
   const v = (cp / 100).toFixed(1)
   return cp > 0 ? `+${v}` : v
 }

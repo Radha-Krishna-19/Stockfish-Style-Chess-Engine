@@ -21,10 +21,11 @@ from engine.notation import to_san
 from engine.rules import CHECKMATE, game_result
 from engine.search import MATE_THRESHOLD, Search
 from engine.tactics import (NAME, VALUE, attackers, attacks_from, best_capture, capture_gain, captured_value,
-                            king_attack, other, side_of, threat_if_passed)
+                            exchange, king_attack, other, side_of, threat_if_passed)
 
 SACRIFICE = 110            # centipawns offered before we call it a sacrifice: more than a pawn
 MIN_DEPTH = 4
+VERSION = 2                # goes up when the judging changes, so saved reviews are made again
 GOOD_THEORY = "good theory"
 ONLY_MOVE = 12             # win chance the second-best move must lose for the best one to be "great"
 LABEL_LIMITS = [("best", 0.4), ("excellent", 2), ("good", 5), ("inaccuracy", 10), ("mistake", 20), ("blunder", 1e9)]
@@ -106,7 +107,7 @@ class Given:
 
     def _line(self, ucis):
         b, out = self.board.copy(), []
-        for u in ucis[:8]:
+        for u in ucis[:14]:
             legal = generate_legal_moves(b)
             m = next((x for x in legal if x.uci() == u), None)
             if m is None:
@@ -260,8 +261,15 @@ def offer(board, move):
     gain, taker = best_capture(after)
     if taker is None or gain - took < SACRIFICE:
         return 0, None
+    if in_check(board) and taker.to_sq != move.from_sq:      # in check nobody can pass, so ask the square itself
+        before = max(before, exchange(board.grid, taker.to_sq, other(board.side_to_move)))
     if taker.to_sq != move.to_sq and gain <= before + 100:
-        return 0, None                       # it was already hanging; that is neglect, not a sacrifice
+        # that piece was already hanging, which is neglect, not a sacrifice. But the piece that
+        # moved may be on offer too, hidden behind the bigger capture.
+        here = [(capture_gain(after, m), -VALUE[after.piece_at(m.from_sq).upper()], i, m) for i, m in enumerate(generate_legal_moves(after)) if m.to_sq == move.to_sq]
+        gain, _, _, taker = max(here) if here else (0, 0, 0, None)
+        if gain - took < SACRIFICE or capture_gain(board, move) >= 0 and took:
+            return 0, None
     return gain - took, taker
 
 
@@ -321,7 +329,7 @@ def review(board, move, analysis, movetime=0.8, book_name=None, whose="your"):
     best_san = analysis.pv[0][1] if analysis.pv else None
     text = _explain(board, move, san, analysis, played, best, loss, label, verdict, offered, best_san, book_name, whose, len(legal))
     return {
-        "uci": move.uci(), "san": san, "white": sign == 1, "label": label,
+        "v": VERSION, "uci": move.uci(), "san": san, "white": sign == 1, "label": label,
         "loss": 0.0 if label == "book" else round(loss, 1),
         "best": analysis.best.uci() if analysis.best else None, "best_san": best_san,
         "line": [s for _, s in analysis.pv[:6]],

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Board, { EvalBar } from '../components/Board'
+import Explain from '../components/Explain'
 import Icon from '../components/Icon'
-import Moves, { Comment } from '../components/Moves'
+import Moves from '../components/Moves'
 import Sign from '../components/Sign'
 import { positionOf, sanToUci } from '../lib/api'
-import { judge, think } from '../lib/coach'
+import { explainMove, judge, think } from '../lib/coach'
 import { START_FEN, applyUci, formatScore } from '../lib/game'
 import { LABEL, LABELS, accuracyOf, countLabels, sansFromPgn, toPgn, winChance } from '../lib/review'
 import { soundFor } from '../lib/sound'
@@ -38,6 +39,7 @@ export default function Review({ given, onBack }) {
 }
 
 const NONE = []
+const VERSION = 2            // reviews saved by an older coach are made again (engine/coach.py)
 /** Your own line, tried out from move `from` of the game. Stockfish judges each move and shows what is best now. */
 function useTry(moves, line) {
   const [sans, setSans] = useState(NONE), [rows, setRows] = useState({}), [an, setAn] = useState(null), [error, setError] = useState('')
@@ -73,7 +75,7 @@ function useTry(moves, line) {
 
 function Reviewed({ game, onClose }) {
   const { moves } = game
-  const [rows, setRows] = useState(() => moves.map((_, i) => game.reviews?.[i]))
+  const [rows, setRows] = useState(() => moves.map((_, i) => (game.reviews?.[i]?.v === VERSION ? game.reviews[i] : undefined)))
   const [pos, setPos] = useState(null)
   const [ply, setPly] = useState(0)
   const [flip, setFlip] = useState(game.human === 'black')
@@ -82,18 +84,20 @@ function Reviewed({ game, onClose }) {
   const rowsRef = useRef(rows)
   rowsRef.current = rows
   const total = moves.length
-  const [line, setLine] = useState(null)          // {from, moves, at}: moves you are trying instead of the game's
+  const [line, setLine] = useState(null)          // {from, moves, at}: moves you are trying instead of the game's; with `k` it is a line of the explanation
+  const [why, setWhy] = useState(null)            // {key, ...}: the explanation of the move on the board
+  const guide = line?.k !== undefined
   const [here, setHere] = useState(null)          // {key, legal}: what may be played on the board now
-  const mine = useTry(moves, line), exploring = Boolean(line)
+  const mine = useTry(moves, guide ? null : line), exploring = Boolean(line) && !guide
   const cur = useMemo(() => (line ? [...moves.slice(0, line.from), ...line.moves.slice(0, line.at)] : moves.slice(0, ply)), [moves, line, ply]), curKey = cur.join(' ')
   const goTo = (p) => { setLine(null); setPly(Math.max(0, Math.min(total, p))) }
   const step = (d) => {
     if (!line) goTo(ply + d)
-    else if (line.at + d < 1) goTo(line.from)
+    else if (line.at + d < 1) { if (guide) setLine(null); else goTo(line.from) }
     else setLine({ ...line, at: Math.min(line.moves.length, line.at + d) })
   }
   const tryMove = (uci) => {
-    if (line) setLine({ ...line, moves: line.moves[line.at] === uci ? line.moves : [...line.moves.slice(0, line.at), uci], at: line.at + 1 })
+    if (line) setLine({ from: line.from, moves: line.moves[line.at] === uci ? line.moves : [...line.moves.slice(0, line.at), uci], at: line.at + 1 })
     else if (moves[ply] === uci) setPly(ply + 1)
     else setLine({ from: ply, moves: [uci], at: 1 })
   }
@@ -123,7 +127,7 @@ function Reviewed({ game, onClose }) {
     const k = (e) => {
       if (e.key === 'ArrowRight') step(1)
       else if (e.key === 'ArrowLeft') step(-1)
-      else if (e.key === 'Escape' && line) goTo(line.from)
+      else if (e.key === 'Escape' && line) { if (guide) setLine(null); else goTo(line.from) }
       else return
       e.preventDefault()
     }
@@ -132,14 +136,37 @@ function Reviewed({ game, onClose }) {
 
   const stage = useWheel(step)
 
+  // why this move got its label; the next move is prepared while you read
+  const told = why?.key === moves.slice(0, ply).join(' ') ? why : null
+  useEffect(() => {
+    if (!pos || !ply || exploring) return undefined
+    const ctl = new AbortController()
+    const about = (n) => explainMove({ moves: moves.slice(0, n), here: pos.fens[n], check: /[+#]/.test(pos.san[n - 1]), over: n === total && Boolean(pos.result) }, ctl.signal)
+    const run = async () => {
+      await new Promise((ok) => { setTimeout(ok, 160) })          // not for moves you only scroll past
+      if (ctl.signal.aborted) return
+      const w = await about(ply)
+      if (ctl.signal.aborted) return
+      setWhy({ key: moves.slice(0, ply).join(' '), ...w })
+      setRows((x) => { if (!x[ply - 1] || x[ply - 1].label === w.row.label) return x; const y = [...x]; y[ply - 1] = w.row; return y })
+      if (ply < total) await about(ply + 1)
+    }
+    run().catch((e) => { if (e.name !== 'AbortError' && !ctl.signal.aborted) setWhy({ key: moves.slice(0, ply).join(' '), failed: true }) })
+    return () => ctl.abort()
+  }, [pos, ply, moves, total, exploring])
+  const show = (k, at) => setLine({ k, at, from: ply - told.lines[k].back, moves: told.lines[k].moves.map((m) => m.uci) })
+  const shownSan = guide ? told?.lines[line.k]?.moves[line.at - 1]?.san : line ? null : pos?.san[ply - 1]
+  const quiet = useRef(true)
+  useEffect(() => { if (quiet.current) { quiet.current = !pos; return } if (shownSan) soundFor(shownSan, shownSan.includes('#')) }, [curKey, shownSan, pos])
+
   const ready = rows.filter(Boolean).length
   const evals = useMemo(() => { const out = [20]; for (const r of rows) { if (!r) break; out.push(r.score_after) } return out }, [rows])
   const counts = { white: countLabels(rows, true), black: countLabels(rows, false) }
-  const row = line ? mine.row : rows[ply - 1]
-  const last = cur.at(-1), best = line ? mine.an?.best : null
+  const row = exploring ? mine.row : rows[ply - 1]
+  const last = cur.at(-1), best = exploring ? mine.an?.best : null
   const fen = !pos ? undefined : line ? line.moves.slice(0, line.at).reduce(applyUci, pos.fens[line.from]) : pos.fens[ply]
-  const san = line ? mine.sans[line.at - 1] : pos?.san[ply - 1]
-  const score = line ? mine.an?.cp ?? mine.row?.score_after ?? evals[line.from] : evals[ply] ?? evals[evals.length - 1]
+  const san = guide ? shownSan : line ? mine.sans[line.at - 1] : pos?.san[ply - 1]
+  const score = guide ? told?.lines[line.k]?.score : line ? mine.an?.cp ?? mine.row?.score_after ?? evals[line.from] : evals[ply] ?? evals[evals.length - 1]
   const showArrow = row && row.best && row.best !== row.uci && row.label !== 'book'
   const next = (keys) => { for (let k = 1; k <= total; k++) { const i = (ply + k - 1) % total; if (rows[i] && keys.includes(rows[i].label)) { goTo(i + 1); return } } }
   const download = () => {
@@ -156,19 +183,19 @@ function Reviewed({ game, onClose }) {
         <div className="board-col">
           <Board orientation={flip ? 'black' : 'white'} fen={fen} lastMove={last}
             legal={here?.key === curKey ? here.legal : NONE} turn={cur.length % 2 ? 'black' : 'white'} canMove={(c) => Boolean(fen) && c === (cur.length % 2 ? 'b' : 'w')} onMove={tryMove} inCheck={Boolean(san?.match(/[+#]/))}
-            arrows={line ? (best ? [{ startSquare: best.slice(0, 2), endSquare: best.slice(2, 4), kind: 'best' }] : []) : showArrow ? [{ startSquare: row.best.slice(0, 2), endSquare: row.best.slice(2, 4), kind: 'best' }] : []}
-            badges={row ? [{ key: curKey, square: row.uci.slice(2, 4), label: row.label }] : []} />
+            arrows={guide ? [] : line ? (best ? [{ startSquare: best.slice(0, 2), endSquare: best.slice(2, 4), kind: 'best' }] : []) : showArrow ? [{ startSquare: row.best.slice(0, 2), endSquare: row.best.slice(2, 4), kind: 'best' }] : []}
+            badges={row && !guide ? [{ key: curKey, square: row.uci.slice(2, 4), label: row.label }] : []} />
           <div className="stepper">
             <button onClick={() => goTo(0)} aria-label="Start"><Icon name="first" /></button>
             <button onClick={() => step(-1)} aria-label="Previous move"><Icon name="prev" /></button>
-            <span className="muted">{line ? 'Your line' : ply ? `Move ${Math.ceil(ply / 2)} of ${Math.ceil(total / 2)}` : 'Start'}</span>
+            <span className="muted">{guide ? told?.lines[line.k]?.title : line ? 'Your line' : ply ? `Move ${Math.ceil(ply / 2)} of ${Math.ceil(total / 2)}` : 'Start'}</span>
             <button onClick={() => step(1)} aria-label="Next move"><Icon name="next" /></button>
             <button onClick={() => goTo(total)} aria-label="End"><Icon name="last" /></button>
           </div>
         </div>
         <aside className="side">
           <div className="review-top">
-            {line ? (
+            {exploring ? (
               <div className="trying">
                 <header><b>{mine.an ? formatScore(mine.an.cp) : '…'}</b><span className="muted">Your line</span><button onClick={() => goTo(line.from)}>Back to game</button></header>
                 <ul className="lines">{mine.an?.said.map((l) => <li key={l.uci}><button onClick={() => tryMove(l.uci)} title="Play this move"><b>{formatScore(l.cp)}</b><span>{l.text}</span></button></li>)}</ul>
@@ -184,9 +211,10 @@ function Reviewed({ game, onClose }) {
             <div className={`progress ${ready < total && !error ? '' : 'done'}`} role="progressbar" aria-label="Review" aria-valuenow={ready} aria-valuemax={total}><i style={{ transform: `scaleX(${ready / total})` }} /></div>
           </div>
           {(error || mine.error) && <p className="error">{error || mine.error} <button className="text" onClick={() => setAgain((a) => a + 1)}>Try again</button></p>}
-          <div className="say-slot">{row && <div className="say"><Comment row={row}>{showArrow && <span className="muted"> Best was <b>{row.best_san}</b>.</span>}</Comment></div>}</div>
+          <div className="why-slot">{!row ? null : exploring ? <div className="say explain"><h2><span className="tag" style={{ '--sign': LABEL[row.label].color }}><Sign label={row.label} /></span>{row.san}<span>{LABEL[row.label].name}</span></h2><p>{row.text}</p></div>
+            : <Explain key={ply} row={row} why={told?.points ? told : null} failed={told?.failed} ply={ply} shown={guide ? { k: line.k, at: line.at } : null} onShow={show} />}</div>
           <div className="row"><button disabled={!turning} onClick={() => next(['mistake', 'miss', 'blunder'])}>Next mistake</button><button disabled={!rows.some((r) => r && ['brilliant', 'brave'].includes(r.label))} onClick={() => next(['brilliant', 'brave'])}>Next sacrifice</button></div>
-          <Moves sans={pos?.san || []} reviews={rows} ply={line ? -1 : ply} onPick={goTo} branch={line && { from: line.from, sans: mine.sans.slice(0, line.moves.length), at: line.at, onPick: (at) => setLine({ ...line, at }) }} />
+          <Moves sans={pos?.san || []} reviews={rows} ply={line ? -1 : ply} onPick={goTo} branch={exploring ? { from: line.from, sans: mine.sans.slice(0, line.moves.length), at: line.at, onPick: (at) => setLine({ ...line, at }) } : null} />
           <div className="tools"><button onClick={onClose}><Icon name="plus" size={20} /><span>Another</span></button><button onClick={() => setFlip(!flip)}><Icon name="flip" size={20} /><span>Flip</span></button><button onClick={download} disabled={!pos}><Icon name="save" size={20} /><span>PGN</span></button></div>
         </aside>
       </section>

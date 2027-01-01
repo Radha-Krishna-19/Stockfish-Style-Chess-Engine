@@ -36,6 +36,7 @@ from engine.notation import to_san  # noqa: E402
 from engine.rules import game_result, winner_side  # noqa: E402
 from engine.search import Search, MATE_THRESHOLD  # noqa: E402
 from engine import bots, coach, openings  # noqa: E402
+from engine.explain import explain  # noqa: E402
 from engine.evaluate import CHECKMATE_SCORE  # noqa: E402
 from engine.rules import CHECKMATE  # noqa: E402
 from maia import player as maia  # noqa: E402
@@ -433,6 +434,35 @@ def coach_words(req: WordsRequest):
             look["people"] = {"rating": r, "best": round(p.get(look["best"], 0), 3)}
         out["look"] = look
     return out
+
+
+class ExplainRequest(Position):
+    before: Thought                      # the position before the last move, best lines first
+    now: Thought | None = None           # after it; None if the game is over
+    taken: Thought | None = None         # after the offered piece was taken with `want`
+    threat: Line | None = None           # the mover's next move if the other side passed
+    rating: int | None = Field(default=None, ge=1100, le=1900)
+
+
+@app.post("/api/coach/explain")
+def coach_explain(req: ExplainRequest):
+    """Why the last move got its label: a few sentences, the lines that prove it, the pattern."""
+    if not req.moves:
+        raise HTTPException(400, "There is no move to explain.")
+    row = coach_words(WordsRequest(fen=req.fen, moves=req.moves, before=req.before, now=req.now, rating=req.rating, mine=False))["review"]
+    boards = []
+    board, _, counts = _replay(req, None, boards)
+    was = boards[-2]
+    move = next(m for m in generate_legal_moves(was) if m.uci() == req.moves[-1].lower())
+    after = _given(board, req.now, counts) if req.now and req.now.lines else None
+    threat = (req.threat.uci, req.threat.score) if req.threat else None
+    back = len(req.moves) > 1 and req.moves[-2][2:4] == req.moves[-1][2:4] and boards[-3].piece_at(move.to_sq) != '.'
+    out = explain(was, move, row, _given(was, req.before, {}), after, None, threat, back)
+    if out["want"] and req.taken and req.taken.lines:
+        b = board.copy()
+        b.make_move(next(m for m in generate_legal_moves(board) if m.uci() == out["want"]))
+        out = explain(was, move, row, _given(was, req.before, {}), after, _given(b, req.taken, {}), threat, back)
+    return {"row": row, **out}
 
 
 # --------------------------------------------------------------------- Maia

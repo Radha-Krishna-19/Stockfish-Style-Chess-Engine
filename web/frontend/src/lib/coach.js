@@ -1,6 +1,6 @@
 // The coach: Stockfish does the calculating here in the browser, the server (engine/coach.py)
 // puts it into words. If Stockfish cannot run, the server's own engine takes over, only slower.
-import { coachLook, coachReview, coachWords } from './api'
+import { coachExplain, coachLook, coachReview, coachWords } from './api'
 import { Missing, Stockfish } from './engine'
 import { forWin } from './opponents'
 
@@ -67,4 +67,20 @@ export function peopleSay(row) {
 export const scoutBest = (moves, onBest, signal) => {
   const report = (t) => { if (t.depth >= 8 && t.lines.length && !signal.aborted) onBest({ uci: toWin(t).lines[0].uci, depth: t.depth }) }
   return scout.search({ moves, ms: 8000, lines: 3, signal, onInfo: report }).then(report)
+}
+
+const told = new Map()
+/** Why the last move got its label, with the lines that prove it. Uses the second engine, so the review itself is not held up. */
+export async function explainMove({ moves, here, check, over, rating = 1500 }, signal) {
+  const k = key(null, moves)
+  if (told.has(k)) return told.get(k)
+  const ask = async (job) => send(await scout.search({ signal, ...job }))
+  const before = await ask({ moves: moves.slice(0, -1), ms: 420, lines: 3 })
+  const now = over ? null : await ask({ moves, ms: 280 })
+  const threat = over || check ? null : (await ask({ fen: passed(here), ms: 120 }))?.lines[0] || null
+  const body = { moves, before, now, threat, rating }
+  let out = await coachExplain(body, signal)
+  if (out.want) out = await coachExplain({ ...body, taken: await ask({ moves: [...moves, out.want], ms: 300 }) }, signal)
+  told.set(k, out)
+  return out
 }
