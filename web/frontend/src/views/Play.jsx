@@ -273,7 +273,7 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
   const say = error ? <p className="error">{error} <button className="text" onClick={() => setResume((r) => r + 1)}>Try again</button></p>
     : warn && live ? <div className="off-line" role="alert"><p><b>{warn.san}</b> leaves the {short(g.opening)}. The line goes <b>{warn.off_line.map((x) => x.san).join(' or ')}</b>.</p><div className="row"><button className="go" onClick={back} autoFocus>Try again</button><button onClick={playOn}>Play on</button></div></div>
       : whisper ? <p className="whisper"><Icon name="flame" size={20} />Look at their king.</p>
-        : lesson && live && tip?.lesson ? <><p><b>{step > 1 ? `${tip.lesson.next[0].san}.` : 'Your move.'}</b> {step > 1 ? tip.lesson.next[0].text : 'What does theory play here?'}</p>{others.length > 0 && !step && <Others list={others} foe={foe} />}</>
+        : lesson && live && tip?.lesson ? <><p><b>{step > 1 ? `${tip.lesson.next[0].san}.` : 'Your move.'}</b> {step > 1 ? tip.lesson.note || tip.lesson.next[0].text : 'What does theory play here?'}</p>{others.length > 0 && !step && <Others list={others} foe={foe} />}</>
           : lesson && live && myTurn && tip?.plan && step === 0 && !row?.off_line && rows[lastYours]?.label === 'book' ? <p>That was all the theory. Play on.</p>
             : coached && readRow ? <Comment row={readRow} onShow={isNotable(readRow.label) && readRow.best !== readRow.uci && !tal ? () => { setView(lastYours); setDraw({ move: readRow.best }) } : null} /> : null
 

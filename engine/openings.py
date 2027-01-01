@@ -16,6 +16,7 @@ import random
 from engine.board import Board, ZOBRIST_EP_FILE
 from engine.movegen import generate_legal_moves
 from engine.notation import to_san
+from engine import romantic
 
 # name | moves that define the opening | how it usually continues | tags
 # tags: sharp, solid, gambit (a gambit is also sharp); "white"/"black" says whose opening it is
@@ -262,6 +263,15 @@ class Course:
                     keys.append(key(b))
                     b.make_move(_parse_san(b, san))
                 self._add(keys + [key(b)], ln.ucis, ln.named_at)
+        for side, mixed, title, _, define, more, _, _ in romantic.rows():
+            if title == name or (mixed and name == romantic.PREFIX + romantic.ALL[side]):
+                b, keys, ucis = Board(), [], []
+                for san in define + more:
+                    keys.append(key(b))
+                    m = _parse_san(b, san)
+                    ucis.append(m.uci())
+                    b.make_move(m)
+                self._add(keys + [key(b)], ucis, len(define))
         if not self.keys:
             for keys, ucis in theory().courses.get(name, ()):
                 self._add(keys, ucis, len(ucis))
@@ -355,7 +365,9 @@ def respond(board, name, keys, variations=True, met=None, rng=random):
     weights = {u: math.exp(-loss / 40) for u, loss in good}
     if not c.reached(keys):
         line = moves_in(board, name) or replies_into(board, name)
-        if line and not variations:
+        if line and len(keys) < 3 and name[len(romantic.PREFIX):] in romantic.ALL.values():
+            weights = {u: romantic.OFTEN.get(u, 1.0) for u in line}       # the first move picks the defence to meet
+        elif line and not variations:
             weights = {u: 1.0 for u in line}
         elif line:
             others = sum(w for u, w in weights.items() if u not in line)
@@ -407,6 +419,30 @@ def pick(board, taste=None, recent=(), rng=random):
     return rng.choices(ucis, [weights[u] for u in ucis])[0]
 
 
+def note_of(name, board):
+    """What to expect from an opening that gives material away, once it is on the board."""
+    if not name.startswith(romantic.PREFIX):
+        return NOTES.get(name)
+    here = key(board)
+    for side, mixed, title, _, define, _, _, note in romantic.rows():
+        if note and (title == name or mixed and name == romantic.PREFIX + romantic.ALL[side]) and here in course(title).goal:
+            return note
+    return None
+
+
+def _romantic():
+    """The repertoire for the menu: for each side everything mixed, then one gambit at a time."""
+    out = []
+    for side, label in romantic.ALL.items():
+        out.append({"name": romantic.PREFIX + label, "moves": "1.e4" if side == "white" else "", "kind": "romantic", "side": side, "featured": True, "pace": None,
+                    "against": "A different opening each game", "note": "Your opponent picks a different opening each time. Find the gambit that answers it."})
+        for s, _, name, against, define, _, pace, note in romantic.rows():
+            if s == side and note:
+                moves = " ".join((f"{i // 2 + 1}.{x}" if i % 2 == 0 else x) for i, x in enumerate(define))
+                out.append({"name": name, "moves": moves, "kind": "romantic", "side": side, "featured": True, "pace": pace, "against": against, "note": note})
+    return out
+
+
 def catalogue():
     """For the menu: every opening once, with its first moves and character. The featured
     ones come first; the rest of the theory is there to be searched."""
@@ -423,4 +459,4 @@ def catalogue():
         if name not in out and plies > 1 and not any(keys[-1] in same for keys, _ in theory().courses[name]):
             out[name] = {"name": name, "moves": pgn, "kind": "gambit" if "Gambit" in name else "",
                          "side": "white" if plies % 2 else "black", "note": None, "featured": False}
-    return sorted(out.values(), key=lambda o: (not o["featured"], o["name"]))
+    return _romantic() + sorted(out.values(), key=lambda o: (not o["featured"], o["name"]))

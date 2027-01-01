@@ -597,7 +597,8 @@ def lesson(board, name, keys):
         line = openings.replies_into(board, name)      # one more round away, by another move order
     stage = "after" if reached else "line" if line else "left"
     best = [u for u, loss in openings.sensible(board) if loss <= 12][:2]
-    moves = line if stage == "line" else best or line
+    attack = name.startswith(openings.romantic.PREFIX)      # this repertoire teaches its own line to the end
+    moves = line if stage == "line" or (attack and line) else best or line
     legal = {m.uci(): m for m in generate_legal_moves(board)}
     nxt = []
     for uci in moves:
@@ -610,4 +611,4 @@ def lesson(board, name, keys):
         b.make_move(legal[n["uci"]])
         defining = defining or openings.course(name).reached([openings.key(b)])
     return {"name": name, "stage": stage, "next": nxt, "reached": reached,
-            "note": openings.NOTES.get(name) if defining else None}
+            "note": openings.note_of(name, b) if defining else None}

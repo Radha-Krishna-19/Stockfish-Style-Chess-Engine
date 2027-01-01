@@ -323,7 +323,7 @@ def _theory(board, move, keys, opening):
     after = board.copy()
     after.make_move(move)
     name, off = None, None
-    if move.uci() in openings.book_moves(board):
+    if move.uci() in openings.book_moves(board) or opening and opening.startswith(openings.romantic.PREFIX) and move.uci() in openings.moves_in(board, opening):
         name = openings.name_of(keys + [openings.key(after)])
     if opening:
         plan = coach.lesson(board, opening, keys)

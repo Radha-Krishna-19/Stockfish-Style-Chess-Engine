@@ -42,7 +42,7 @@ calculating inside your browser and keeps the stronger opponents from blundering
 | **Play** | One slider sets the opponent from 400 to full strength: human-like up to 2400, Stockfish above. Or play Zero, or this project's own engine. All of them, and the hints, refuse a dead draw while a playable move is left. |
 | **Puzzles** | 4,400 real positions from Lichess, picked near your own puzzle rating, and the mistakes from your games. |
 | **Tal** | Training in attack, after Mikhail Tal. *Be Tal*: find his moves in his own games. *Sacrifice or not?*: real positions where the tempting sacrifice wins, mixed with ones where it loses. *Tal game*: start from a sharp opening, with a count of the sacrifices you found, missed and played too early. |
-| **Openings** | Any of 3,160 named openings, against theory that answers with every sensible reply. |
+| **Openings** | Any of 3,160 named openings, against theory that answers with every sensible reply. *Romantic* is a ready-made gambit repertoire for both colours (the choice of openings follows [Witty Alien's video](https://www.youtube.com/watch?v=zmGrC6HLC1U); every move checked with Stockfish), one gambit at a time or all mixed. |
 | **Review** | Any finished game or pasted PGN: a label and a reason for each move, accuracy, and an evaluation graph. |
 | **Analysis** | A free board for both sides or any FEN, with the three best lines and why the first is best. |
 | **Games** | Your history, results, accuracy and openings, kept in this browser. |
