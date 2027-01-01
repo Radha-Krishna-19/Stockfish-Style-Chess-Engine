@@ -76,6 +76,9 @@ export const scoutBest = (moves, onBest, signal) => {
   return scout.search({ moves, ms: 8000, lines: 3, signal, onInfo: report }).then(report)
 }
 
+/** Stockfish on one position, for playing endings out. `only` limits the moves. */
+export const consult = ({ fen, moves = [], only, lines = 1, ms = 500 }, signal) => scout.search({ fen, moves, only, lines, ms, signal })
+
 const told = new Map()
 /** Why the last move got its label, with the lines that prove it. Uses the second engine, so the review itself is not held up. */
 export async function explainMove({ moves, here, check, over, tricky = false, rating = 1500 }, signal) {

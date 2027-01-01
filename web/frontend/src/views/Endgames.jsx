@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Board from '../components/Board'
 import Icon from '../components/Icon'
-import { endgame, positionOf } from '../lib/api'
+import { endgame, endgameLessons, endgamePractice, positionOf } from '../lib/api'
 import { applyUci, START_FEN } from '../lib/game'
 import { glide } from '../lib/motion'
 import { soundFor } from '../lib/sound'
 import { useStored } from '../lib/store'
 import { pieceSrc } from '../lib/theme'
+import PlayOut from './PlayOut'
 
 const NONE = []
 const sleep = (ms) => new Promise((ok) => { setTimeout(ok, ms) })
@@ -18,20 +19,49 @@ const ALL = [
   ['nn', 'Two knights', 'NN', 'Cannot be forced. See why, and when to take the draw.'],
 ]
 
-export default function Endgames({ tabs }) {
+const PLAY = [
+  ['win', 'Win it', 'K', 'Real endings that the player was winning and did not win.'],
+  ['hold', 'Hold it', 'R', 'A pawn or two down, but a draw with good moves.'],
+  ['save', 'Save it', 'Q', 'Completely lost, with one trick left: stalemate or endless checks.'],
+]
+
+export default function Endgames({ tabs, start = null }) {
   const [done, setDone] = useStored('endgames', {})             // {bn: [wins, fewest moves over the best]}
   const [kind, setKind] = useState(null)
+  const [lessons, setLessons] = useState(NONE), [clean, setClean] = useStored('endings', {})       // {third: 2, win: 5}: finished without help
+  const [open, setOpen] = useState(start ? { set: start } : null)      // {lesson} or {set, rook}
+  useEffect(() => { endgameLessons().then((r) => setLessons(r.lessons)).catch(() => {}) }, [])
+  const close = () => glide(() => setOpen(null), -1), count = (k) => (ok) => ok && setClean((c) => ({ ...c, [k]: (c[k] || 0) + 1 }))
+  if (open?.lesson) return <PlayOut key={open.lesson.id} item={open.lesson} title={open.lesson.name} onBack={close} onDone={count(open.lesson.id)} />
+  if (open?.set) return <Practice key={open.set} set={open.set} rook={open.rook} title={PLAY.find(([k]) => k === open.set)[1]} onBack={close} onDone={count(open.set)} />
   if (kind) return <Trainer key={kind} kind={kind} onBack={() => glide(() => setKind(null), -1)} onWin={(extra) => setDone((d) => { const [n, x] = d[kind] || [0, 99]; return { ...d, [kind]: [n + 1, Math.min(x, extra)] } })} />
   return (
     <section className="stage">
-      <span className="evalbar-gap" /><div className="board-col"><Board fen="8/8/8/3k4/8/3KBN2/8/8 w - - 0 1" /></div>
+      <span className="evalbar-gap" /><div className="board-col"><Board fen="4k3/R7/1r6/3KP3/8/8/8/8 w - - 0 1" /></div>
       <aside className="side setup">{tabs}
-        <ul className="drills ends">{ALL.map(([k, name, ps, text]) => (
+        <div className="end-list"><h2>Rook endgames</h2><ul className="drills ends">{lessons.map((l) => (
+          <li key={l.id}><button onClick={() => glide(() => setOpen({ lesson: l }), 1)}><span className="pair">{['R', 'P'].map((p) => <img key={p} src={pieceSrc((l.goal === 'win' ? 'w' : 'b') + p)} alt="" />)}</span><b>{l.name}</b><span className="muted">{l.goal === 'win' ? 'A pawn up: win it.' : 'A pawn down: hold the draw.'}</span>{clean[l.id] ? <output>{clean[l.id]}×</output> : <Icon name="next" size={18} />}</button></li>))}</ul>
+        <h2>From real games</h2><ul className="drills ends">{PLAY.map(([k, name, p, text]) => (
+          <li key={k}><button onClick={() => glide(() => setOpen({ set: k }), 1)}><span className="pair"><img src={pieceSrc(`w${p}`)} alt="" /></span><b>{name}</b><span className="muted">{text}</span>{clean[k] ? <output>{clean[k]}×</output> : <Icon name="next" size={18} />}</button></li>))}</ul>
+        <h2>Basic checkmates</h2><ul className="drills ends">{ALL.map(([k, name, ps, text]) => (
           <li key={k}><button onClick={() => glide(() => setKind(k), 1)}><span className="pair">{[...ps].map((p, i) => <img key={i} src={pieceSrc(`w${p}`)} alt="" />)}</span><b>{name}</b><span className="muted">{text}</span>{done[k] ? <output>{done[k][0]}×</output> : <Icon name="next" size={18} />}</button></li>))}</ul>
-        <p className="muted small ends-note">You have White. Black always defends perfectly.</p>
+        </div>
       </aside>
     </section>
   )
+}
+
+/** One ending after another from a set, near your strength. */
+function Practice({ set, rook, title, onBack, onDone }) {
+  const [seen, setSeen] = useStored('endings.seen', NONE), [item, setItem] = useState(null), [error, setError] = useState('')
+  const now = useRef(null); now.current = { seen, setSeen }
+  const next = useCallback(async () => {
+    setItem(null); setError('')
+    try { const x = await endgamePractice({ set, seen: now.current.seen, rook: Boolean(rook) }); setItem({ ...x, save: set === 'save' }); now.current.setSeen((s) => [x.id, ...s.filter((i) => i !== x.id)].slice(0, 300)) } catch (e) { setError(e.message) }
+  }, [set, rook])
+  useEffect(() => { next() }, [next])
+  if (!item) return <section className="stage"><span className="evalbar-gap" /><div className="board-col"><Board fen={undefined} /></div><aside className="side setup">{error && <p className="error">{error} <button className="text" onClick={next}>Try again</button></p>}</aside></section>
+  return <PlayOut key={item.id} item={item} title={title} onBack={onBack} onDone={onDone} onNext={next} />
 }
 
 function Trainer({ kind, onBack, onWin }) {

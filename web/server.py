@@ -35,7 +35,7 @@ from engine.movegen import generate_legal_moves, in_check  # noqa: E402
 from engine.notation import to_san  # noqa: E402
 from engine.rules import game_result, winner_side  # noqa: E402
 from engine.search import Search, MATE_THRESHOLD  # noqa: E402
-from engine import bots, coach, endgames, openings  # noqa: E402
+from engine import bots, coach, endgame_lessons, endgames, openings, rookpawn  # noqa: E402
 from engine.explain import bait_line, explain  # noqa: E402
 from engine.evaluate import CHECKMATE_SCORE  # noqa: E402
 from engine.rules import CHECKMATE  # noqa: E402
@@ -965,6 +965,66 @@ def endgame(req: EndgameRequest):
     if end:
         return {"reply": reply, "over": end, "fen": board.to_fen(), "mate_in": None, "best": [], "step": None, "text": None}
     return {"reply": reply, "over": None, **endgames.status(board)}
+
+
+class RookRequest(BaseModel):
+    fen: str = Field(max_length=100)
+    test: bool = False               # also: the move that is hardest to answer
+
+
+@app.post("/api/rook-endgame")
+def rook_endgame(req: RookRequest):
+    """Rook and pawn against rook, exactly: who wins, and the moves that keep it so. `known` is False for anything else."""
+    try:
+        board = Board.from_fen(req.fen)
+        known = rookpawn.known(board)
+    except (ValueError, KeyError, IndexError):
+        raise HTTPException(400, "That position cannot be read.")
+    if not known:
+        return {"known": False}
+    won, keep = rookpawn.choices(board)
+    return {"known": True, "won": won, "strong": rookpawn.strong(board), "keep": [m.uci() for m in keep],
+            "test": rookpawn.hardest(board, keep).uci() if req.test and keep else None}
+
+
+@functools.lru_cache(maxsize=1)
+def _lessons():
+    out = []
+    for x in endgame_lessons.LESSONS:
+        req = SanRequest(fen=x["fen"], san=[m for m, _ in x["demo"]])
+        out.append({**{k: x[k] for k in ("id", "name", "side", "goal", "fen", "idea", "marks")},
+                    "moves": san_to_uci(req)["moves"], "sans": [m for m, _ in x["demo"]], "words": [w for _, w in x["demo"]]})
+    return out
+
+
+@app.get("/api/endgame-lessons")
+def endgame_lesson_list():
+    return {"lessons": _lessons(), "practice": {k: len(v) for k, v in _practice().items()}}
+
+
+@functools.lru_cache(maxsize=1)
+def _practice():
+    """Positions from real games that the players could not finish, hold or save. Made by tools/build_practice.py."""
+    sets = {}
+    for id_, kind, goal, fen, elo in _training_set("practice"):
+        name = "save" if kind == "save" else ("win" if goal == "win" else "hold")
+        sets.setdefault(name, []).append({"id": id_, "goal": goal, "fen": fen, "rating": elo, "rook": kind == "rook"})
+    return sets
+
+
+class PracticeRequest(BaseModel):
+    set: str = Field(pattern="^(win|hold|save)$")
+    seen: list[str] = Field(default_factory=list, max_length=500)
+    rating: int = Field(default=1300, ge=100, le=3500)
+    rook: bool = False
+
+
+@app.post("/api/endgame-practice")
+def endgame_practice(req: PracticeRequest):
+    pool = [x for x in _practice()[req.set] if x["rook"] or not req.rook] or _practice()[req.set]
+    fresh = [x for x in pool if x["id"] not in set(req.seen)] or pool
+    first = [x for x in fresh if x["rating"] == 0]              # the three from the video come first
+    return first[0] if first else random.choice(sorted(fresh, key=lambda x: abs(x["rating"] - req.rating))[:12])
 
 
 # Read the opening theory while the first page loads, so the first move is not slow.

@@ -33,6 +33,10 @@ export const trainingState = () => get('/api/zero/training')
 export const startTraining = (minutes) => post('/api/zero/training/start', { minutes })
 export const stopTraining = () => post('/api/zero/training/stop', {})
 export const nextPuzzle = (set, rating, seen, more) => post('/api/train/next', { set, rating, seen, ...more })
+export const rookEndgame = (fen, signal, test = false) => post('/api/rook-endgame', { fen, test }, signal)
+export const endgamePractice = (body) => post('/api/endgame-practice', body)
+let lessons
+export const endgameLessons = () => (lessons ||= get('/api/endgame-lessons').catch((e) => { lessons = null; throw e }))
 export const endgame = (body, signal) => post('/api/endgame', body, signal)
 let tal
 export const talGames = () => (tal ||= get('/api/train/tal').then((r) => r.games).catch((e) => { tal = null; throw e }))
