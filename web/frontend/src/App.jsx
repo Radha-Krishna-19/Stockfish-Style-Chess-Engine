@@ -16,9 +16,9 @@ import Tal from './views/Tal'
 import Vision from './views/Vision'
 import Zero from './views/Zero'
 
-// Six things to do, and two to read about at the bottom. Review and Analysis open from Games.
-const MENU = [['play', 'Play', 'board'], ['puzzles', 'Puzzles', 'target'], ['tal', 'Tal', 'flame'], ['openings', 'Openings', 'book'], ['vision', 'Vision', 'eye'], ['games', 'Games', 'list'], ['zero', 'Zero', 'spark'], ['engine', 'About', 'chip']]
-const UNDER = { review: 'games', analyse: 'games' }
+// Seven things to do, and two to read about at the bottom. Review opens from Games.
+const MENU = [['play', 'Play', 'board'], ['puzzles', 'Puzzles', 'target'], ['tal', 'Tal', 'flame'], ['openings', 'Openings', 'book'], ['vision', 'Vision', 'eye'], ['analyse', 'Analysis', 'scope'], ['games', 'Games', 'list'], ['zero', 'Zero', 'spark'], ['engine', 'About', 'chip']]
+const UNDER = { review: 'games' }
 const fromHash = () => { const h = location.hash.slice(1); return MENU.some(([k]) => k === h) || UNDER[h] ? h : 'play' }
 
 const placeOf = (t) => MENU.findIndex(([k]) => k === (UNDER[t] || t))
