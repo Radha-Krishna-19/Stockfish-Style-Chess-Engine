@@ -6,6 +6,7 @@ import Icon from '../components/Icon'
 import { positionOf, talGames } from '../lib/api'
 import { START_FEN } from '../lib/game'
 import { SEE } from '../lib/ahead'
+import { take } from '../lib/focus'
 import { glide } from '../lib/motion'
 import { newGame } from '../lib/newgame'
 import { MAX } from '../lib/opponents'
@@ -31,7 +32,7 @@ const sleep = (ms) => new Promise((ok) => { setTimeout(ok, ms) })
 
 export default function Vision({ onStart }) {
   const [data, setData] = useStored('vision', FIRST)
-  const [drill, setDrill] = useState(null)
+  const [drill, setDrill] = useState(() => take('vision')?.drill || null)
   const open = (d) => glide(() => setDrill(d), d ? 1 : -1)
   const save = useCallback((f) => setData((d) => ({ ...FIRST, ...d, ...f({ ...FIRST, ...d }) })), [setData])
   const common = { data, save, onBack: () => open(null), title: DRILLS.find(([k]) => k === drill)?.[1] }

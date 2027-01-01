@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { MiniBoard } from '../components/Board'
 import Icon from '../components/Icon'
+import Weak from '../components/Weak'
 import { useStored } from '../lib/store'
 
 const MARK = { win: ['+', 'Won'], loss: ['\u2212', 'Lost'], draw: ['=', 'Drew'] }
-export default function Games({ onReview, onPlay, onPaste, onAnalyse }) {
+export default function Games({ onReview, onPlay, onPaste, onAnalyse, onGo }) {
   const [games, setGames] = useStored('games', [])
   const [sure, setSure] = useState(false)
   const count = (o) => games.filter((g) => g.outcome === o).length
@@ -25,6 +26,7 @@ export default function Games({ onReview, onPlay, onPaste, onAnalyse }) {
         <div><b>{count('win')}</b><span>won</span></div><div><b>{count('draw')}</b><span>drawn</span></div><div><b>{count('loss')}</b><span>lost</span></div>
         {rated.length > 0 && <div><b>{(rated.reduce((s, g) => s + g.accuracy, 0) / rated.length).toFixed(0)}%</b><span>accuracy</span></div>}
       </div>
+      <Weak games={games} onGo={onGo} />
       <ul className="game-list">{games.map((g) => (
         <li key={g.id}><button onClick={() => onReview({ moves: g.moves, reviews: g.reviews, human: g.human, bot: g.bot, tag: g.tag, helped: g.helped })}>
           <span className={`swatch ${g.human}`} title={`You were ${g.human === 'white' ? 'White' : 'Black'}`} /><span className="who"><b>{g.bot}</b><span className="muted">{g.opening || `${Math.ceil(g.moves.length / 2)} moves`}</span></span>

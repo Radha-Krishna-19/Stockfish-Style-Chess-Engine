@@ -6,7 +6,9 @@ import { judge, wake } from '../lib/coach'
 import { applyUci, sideToMove } from '../lib/game'
 import { soundFor } from '../lib/sound'
 import { markSolved, useStored } from '../lib/store'
+import { take } from '../lib/focus'
 import { RATE, rate } from '../lib/tal'
+import { where } from '../components/Weak'
 import Endgames from './Endgames'
 
 const NONE = []
@@ -15,22 +17,23 @@ const FINE = ['best', 'excellent', 'good', 'brilliant']
 
 export default function Puzzles() {
   const [mistakes] = useStored('mistakes', [])
-  const [mode, setMode] = useState('rated')
-  const mine = useMemo(() => mistakes.filter((m) => !m.solved), [mode]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [aimed] = useState(() => take('puzzles')), [mode, setMode] = useState(aimed?.mode || 'rated'), [phase, setPhase] = useState(aimed?.phase || null)
+  const mine = useMemo(() => mistakes.filter((m) => !m.solved && (!phase || where(m.fen) === phase)), [mode, phase]) // eslint-disable-line react-hooks/exhaustive-deps
   const tabs = <div className="tabs three" role="group" aria-label="Which puzzles"><button aria-pressed={mode === 'rated'} onClick={() => setMode('rated')}>Puzzles</button><button aria-pressed={mode === 'mine'} onClick={() => setMode('mine')}>Mistakes{mine.length ? ` (${mine.length})` : ''}</button><button aria-pressed={mode === 'end'} onClick={() => setMode('end')}>Endgames</button></div>
   if (mode === 'end') return <Endgames tabs={tabs} />
-  return mode === 'rated' ? <Rated key="r" set="puzzles" tabs={tabs} /> : <Mine tabs={tabs} list={mine} />
+  const top = <>{tabs}{phase && <p className="only">Only {phase} positions <button className="text" onClick={() => setPhase(null)}>Show all</button></p>}</>
+  return mode === 'rated' ? <Rated key={`r${phase}`} set="puzzles" phase={phase} tabs={top} /> : <Mine key={phase} tabs={top} list={mine} />
 }
 
 /** Endless puzzles near your rating. set: 'puzzles' or 'tal'. */
-export function Rated({ set, tabs, title }) {
+export function Rated({ set, tabs, title, phase }) {
   const [score, setScore] = useStored(`rate.${set}`, RATE)
   const [p, setP] = useState(null)
   const [gain, setGain] = useState(null)
   const [error, setError] = useState('')
   const now = useRef(score)
   now.current = score
-  const next = useCallback(() => { setGain(null); setError(''); nextPuzzle(set, now.current.r, now.current.seen).then(setP).catch((e) => setError(e.message)) }, [set])
+  const next = useCallback(() => { setGain(null); setError(''); nextPuzzle(set, now.current.r, now.current.seen, phase ? { phase } : undefined).then(setP).catch((e) => setError(e.message)) }, [set, phase])
   useEffect(() => { wake(); next() }, [next])
   const done = (ok) => { const s = rate(now.current, p, ok); setGain(s.r - now.current.r); setScore(s) }
   const head = <div className="score"><div><b>{score.r}</b>{gain !== null && <em className={gain < 0 ? 'down' : ''}>{gain < 0 ? gain : `+${gain}`}</em>}<span>Rating</span></div><div><b>{score.streak}</b><span>Streak</span></div></div>

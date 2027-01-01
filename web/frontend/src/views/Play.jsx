@@ -184,6 +184,7 @@ function Game({ g, setGame, bot, onReview, onAnalyse, onNew, onAgain }) {
     counted.current = n
   }, [n, clock])
 
+  const [aids] = useStored('aids', { bar: false, lines: false })
   // Finished: file it under Games, once.
   const winner = g.ended ? g.ended.winner : pos?.winner
   const outcome = !over ? null : !winner ? 'draw' : winner === human ? 'win' : 'loss'
@@ -194,10 +195,10 @@ function Game({ g, setGame, bot, onReview, onAnalyse, onNew, onAgain }) {
   const settled = Boolean(g.reviews[n - 1]) || Boolean(g.ended) || Boolean(error)
   useEffect(() => {
     if (!over || !fresh || g.saved || n < 2 || !settled) return
-    saveGame({ id: g.id, date: Date.now(), bot: title, human, moves: g.moves, sans: pos.san, reviews: g.reviews, outcome, how: g.ended ? g.ended.text : resultText(pos.result, pos.winner), accuracy, opening: pos.opening, tag, helped: Boolean(g.helped) })
+    saveGame({ id: g.id, date: Date.now(), bot: title, human, moves: g.moves, sans: pos.san, reviews: g.reviews, outcome, how: g.ended ? g.ended.text : resultText(pos.result, pos.winner), accuracy, opening: pos.opening, tag, mode: g.mode, helped: Boolean(g.helped || aids.lines) })
     if (tal) fileTal(g, outcome)
     patch(() => ({ saved: true }))
-  }, [over, fresh, g, n, settled, title, human, pos, outcome, accuracy, tag, tal, patch])
+  }, [over, fresh, g, n, settled, title, human, pos, outcome, accuracy, tag, tal, patch, aids.lines])
 
   // --------------------------------------------------------------- your actions
   const back = () => {
@@ -299,7 +300,7 @@ function Game({ g, setGame, bot, onReview, onAnalyse, onNew, onAgain }) {
   // blindfold: what you can still see. Everything comes back when the game is over, or while you peek
   const blind = g.blind && !over ? g.blind : null, seenNow = blind === 'empty' ? 0 : blind === 'fade' ? Math.max(0, 1 - n / 20) : 1
   // the bar and the lines, if you asked for them. Never in a blindfold game: they would give the board away
-  const [aids] = useStored('aids', { bar: false, lines: false }), bar = aids.bar && !g.blind, showLines = aids.lines && !g.blind
+  const bar = aids.bar && !g.blind, showLines = aids.lines && !g.blind
   const shownMoves = useMemo(() => g.moves.slice(0, ply), [g.moves, ply]), best = useLines(shownMoves, bar || showLines), level = useRef(20)
   if (best?.[0]) level.current = best[0].cp             // the bar waits at the last value while the next one is worked out
   else if (ended && pos.result) level.current = pos.winner ? (pos.winner === 'white' ? 100000 : -100000) : 0

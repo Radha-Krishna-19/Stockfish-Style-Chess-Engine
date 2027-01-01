@@ -78,7 +78,7 @@ export default function App() {
         {tab === 'vision' && <Vision onStart={() => go('play')} />}
         {tab === 'review' && <Review given={reviewing} onBack={() => go('games')} onAnalyse={(game, ...at) => { setReviewing(game); analyse('review', ...at) }} />}
         {tab === 'analyse' && <Analyse onBack={go} />}
-        {tab === 'games' && <Games onReview={review} onPlay={() => go('play')} onPaste={() => { setReviewing(null); go('review') }} onAnalyse={() => go('analyse')} />}
+        {tab === 'games' && <Games onReview={review} onPlay={() => go('play')} onPaste={() => { setReviewing(null); go('review') }} onAnalyse={() => go('analyse')} onGo={go} />}
         {tab === 'zero' && <Zero onPlay={playZero} />}
         {tab === 'engine' && <Engine />}
       </main>
