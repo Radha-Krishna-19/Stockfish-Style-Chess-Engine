@@ -42,7 +42,8 @@ calculating inside your browser and keeps the stronger opponents from blundering
 | **Play** | One slider sets the opponent from 400 to full strength: human-like up to 2400, Stockfish above. Or play Zero, or this project's own engine. All of them, and the hints, refuse a dead draw while a playable move is left. |
 | **Puzzles** | 4,400 real positions from Lichess, picked near your own puzzle rating, and the mistakes from your games. |
 | **Tal** | Training in attack, after Mikhail Tal. *Be Tal*: find his moves in his own games. *Sacrifice or not?*: real positions where the tempting sacrifice wins, mixed with ones where it loses. *Tal game*: start from a sharp opening, with a count of the sacrifices you found, missed and played too early. |
-| **Openings** | Any of 3,160 named openings, against theory that answers with every sensible reply. *Romantic* is a ready-made gambit repertoire for both colours (the choice of openings follows [Witty Alien's video](https://www.youtube.com/watch?v=zmGrC6HLC1U); every move checked with Stockfish), one gambit at a time or all mixed. |
+| **Openings** | Any of 3,160 named openings, against theory that answers with every sensible reply. *Romantic* is a ready-made gambit repertoire for both colours (the choice of openings follows [Witty Alien's video](https://www.youtube.com/watch?v=zmGrC6HLC1U); every move checked with Stockfish), one gambit at a time or all mixed. Against *Real people* the opponent leaves the book as humans of that rating do (Maia), and the coach asks what the odd move allowed. |
+| **Vision** | Training for the board in your head: find and name squares against the clock, their colours, knight routes, following a game by ear, seeing the end of a line, and whole blindfold games with the pieces as discs, fading, or gone. Squares you miss come back. |
 | **Review** | Any finished game or pasted PGN: a label and a reason for each move, accuracy, and an evaluation graph. |
 | **Analysis** | A free board for both sides or any FEN, with the three best lines and why the first is best. |
 | **Games** | Your history, results, accuracy and openings, kept in this browser. |
@@ -295,7 +296,7 @@ GPL software. What comes from others:
 | Maia networks | McIlroy-Young, Sen, Kleinberg, Anderson | GPL-3.0 |
 | Stockfish, stockfish.js | the Stockfish developers; Nathan Rugg | GPL-3.0 |
 | Chessground, the board | Lichess | GPL-3.0-or-later |
-| Pieces: Maestro (from Lichess) | sadsnake1 | CC BY-NC-SA 4.0: free to use and share with credit, not for sale |
+| Pieces: Staunty and Maestro (from Lichess) | sadsnake1 | CC BY-NC-SA 4.0: free to use and share with credit, not for sale |
 | Sounds | Kenney, kenney.nl | CC0 |
 | Puzzles | Lichess, via [M. Cognetta's set](https://github.com/mcognetta/lichess-combined-puzzle-game-db) | CC0 |
 | Tal's game scores | public tournament records, collected by [B. Erdelyi](https://github.com/brianerdelyi/ChessPGN) and PGN Mentor | facts |

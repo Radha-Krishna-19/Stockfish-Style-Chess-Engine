@@ -4,6 +4,7 @@ import Settings from './components/Settings'
 import { trainingState } from './lib/api'
 import { glide } from './lib/motion'
 import { newGame } from './lib/newgame'
+import { useStored } from './lib/store'
 import Analyse from './views/Analyse'
 import Engine from './views/Engine'
 import Games from './views/Games'
@@ -12,10 +13,11 @@ import Review from './views/Review'
 import Openings from './views/Openings'
 import Puzzles from './views/Puzzles'
 import Tal from './views/Tal'
+import Vision from './views/Vision'
 import Zero from './views/Zero'
 
-// Five things to do, and two to read about at the bottom. Review and Analysis open from Games.
-const MENU = [['play', 'Play', 'board'], ['puzzles', 'Puzzles', 'target'], ['tal', 'Tal', 'flame'], ['openings', 'Openings', 'book'], ['games', 'Games', 'list'], ['zero', 'Zero', 'spark'], ['engine', 'About', 'chip']]
+// Six things to do, and two to read about at the bottom. Review and Analysis open from Games.
+const MENU = [['play', 'Play', 'board'], ['puzzles', 'Puzzles', 'target'], ['tal', 'Tal', 'flame'], ['openings', 'Openings', 'book'], ['vision', 'Vision', 'eye'], ['games', 'Games', 'list'], ['zero', 'Zero', 'spark'], ['engine', 'About', 'chip']]
 const UNDER = { review: 'games', analyse: 'games' }
 const fromHash = () => { const h = location.hash.slice(1); return MENU.some(([k]) => k === h) || UNDER[h] ? h : 'play' }
 
@@ -39,6 +41,7 @@ export default function App() {
   const [visit, setVisit] = useState(0)              // pressing a menu item always opens its first page
   const [reviewing, setReviewing] = useState(null)
   const [nav, mark] = useMarker(tab)
+  useStored('pieces', 'staunty')                     // small pictures of pieces follow the chosen set
   useEffect(() => { const root = document.documentElement; const id = setTimeout(() => root.classList.remove('opening'), 1300); return () => clearTimeout(id) }, [])
   const now = useRef(tab)
   now.current = tab
@@ -69,6 +72,7 @@ export default function App() {
         {tab === 'puzzles' && <Puzzles />}
         {tab === 'tal' && <Tal onStart={() => go('play')} />}
         {tab === 'openings' && <Openings onStart={() => go('play')} />}
+        {tab === 'vision' && <Vision onStart={() => go('play')} />}
         {tab === 'review' && <Review given={reviewing} onBack={() => go('games')} />}
         {tab === 'analyse' && <Analyse />}
         {tab === 'games' && <Games onReview={review} onPlay={() => go('play')} onPaste={() => { setReviewing(null); go('review') }} onAnalyse={() => go('analyse')} />}

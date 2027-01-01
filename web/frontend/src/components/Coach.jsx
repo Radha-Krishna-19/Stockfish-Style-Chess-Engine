@@ -30,3 +30,19 @@ export function Keys({ map }) {
   })
   return null
 }
+
+export const BAD = ['inaccuracy', 'mistake', 'blunder', 'miss'], GOOD = ['best', 'excellent', 'good', 'great', 'brilliant', 'forced']
+/** Real people leave the book. row: their move, judged. answer: your reply, once it is judged.
+ * shown: what the coach sees, after a hint. first: this is where the book ended. */
+export function Astray({ row, answer, foe, shown, first }) {
+  const bad = BAD.includes(row.label)
+  if (answer) {
+    if (!bad) return <p><b>{answer.san}.</b> {GOOD.includes(answer.label) ? 'Good. Keep the plan going.' : answer.best_text || `${answer.best_san} was better.`}</p>
+    return GOOD.includes(answer.label) ? <p><b>Right.</b> {answer.text}</p>
+      : <p><b>{answer.best_san}</b> was the answer to {row.san}. {(answer.best_text || '').replace(`${answer.best_san} `, 'It ')}</p>
+  }
+  if (shown) return <p>{shown.hints?.at(-1)?.text || 'Keep developing.'}</p>
+  if (bad) return <p><b>{row.san}</b> is {row.label === 'inaccuracy' ? 'not in the book, and not quite right' : `a ${row.label === 'miss' ? 'mistake' : row.label}`}. What did it allow?</p>
+  return first ? <p><b>{row.san}</b> is not in the book, but it is fine. Ask what it threatens, then carry on with your plan: centre, pieces out, castle, open lines.</p>
+    : <p className="muted">{foe} plays {row.san}. Any threat? If not, carry on with your plan.</p>
+}

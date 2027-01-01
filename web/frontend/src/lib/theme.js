@@ -1,3 +1,5 @@
+import { read, write } from './store'
+
 // Boards are drawn in CSS, in soft colours that are easy to look at for a long game.
 export const BOARDS = {
   green: { name: 'Green', light: '#e6e4d2', dark: '#7f9a72' },
@@ -6,4 +8,9 @@ export const BOARDS = {
   grey: { name: 'Grey', light: '#d9d8cf', dark: '#8f9192' },
 }
 export const LOOK = { board: 'green' }
-export const pieceSrc = (p) => `/pieces/maestro/${p}.svg`
+// Two free sets from Lichess. The chosen one is also a mark on <html>, for the styles of the big board.
+export const PIECES = { staunty: 'Clean', maestro: 'Classic' }
+const chosen = () => (PIECES[read('pieces', 'staunty')] ? read('pieces', 'staunty') : 'staunty')
+export const pieceSrc = (p) => `/pieces/${chosen()}/${p}.svg`
+export const setPieces = (k) => { write('pieces', k); document.documentElement.dataset.pieces = k }
+if (typeof document !== 'undefined') document.documentElement.dataset.pieces = chosen()

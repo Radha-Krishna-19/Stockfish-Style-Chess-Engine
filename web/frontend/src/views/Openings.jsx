@@ -10,7 +10,7 @@ import { useStored } from '../lib/store'
 import { Sides } from './Setup'
 
 export default function Openings({ onStart }) {
-  const [s, setS] = useStored('lesson2', { opening: null, human: 'white', elo: 1700, variations: true })
+  const [s, setS] = useStored('lesson2', { opening: null, human: 'white', elo: 1700, variations: true, people: true })
   const [preview, setPreview] = useState(null)
   const { opening } = s
   useEffect(() => {
@@ -32,10 +32,10 @@ export default function Openings({ onStart }) {
         <div className="start">
           <div className="start-row">
             <Sides value={s.human} onPick={(v) => set({ human: v })} />
-            <select aria-label="Replies" value={s.variations ? 'all' : 'main'} onChange={(e) => set({ variations: e.target.value === 'all' })}><option value="all">All lines</option><option value="main">Main line</option></select>
+            <select aria-label="Replies" value={s.people !== false ? 'people' : s.variations ? 'all' : 'main'} onChange={(e) => set({ variations: e.target.value !== 'main', people: e.target.value === 'people' })}><option value="people">Real people</option><option value="all">All lines</option><option value="main">Main line</option></select>
           </div>
           <div className="elo-line"><Elo value={s.elo} onChange={(elo) => set({ elo })} /><output>{s.elo >= MAX ? 'Max' : s.elo}</output></div>
-          <button className="go big" disabled={!opening} onClick={() => { newGame({ ...s, bot: `elo-${s.elo}`, opening: opening.name, coach: 'on', mode: 'lesson' }); onStart() }}>Practise</button>
+          <button className="go big" disabled={!opening} onClick={() => { newGame({ ...s, bot: `elo-${s.elo}`, opening: opening.name, coach: 'on', mode: 'lesson', people: s.people !== false }); onStart() }}>Practise</button>
         </div>
       </aside>
     </section>

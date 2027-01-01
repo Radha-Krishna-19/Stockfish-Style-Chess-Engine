@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Board from '../components/Board'
-import { guide, Keys, Others, short } from '../components/Coach'
+import { Astray, BAD, guide, Keys, Others, short } from '../components/Coach'
 import Icon from '../components/Icon'
 import Moves, { Comment } from '../components/Moves'
+import TypeMove from '../components/TypeMove'
 import Player, { YOU } from '../components/Player'
 import { COST, next as nextPremove } from '../lib/premove'
 import { positionOf } from '../lib/api'
@@ -17,6 +18,7 @@ import { coverage, metAt, read, saveGame, saveMet, saveMistake, useStored, write
 import { moment, rude, rudest, SHOWS, speak, talks } from '../lib/taunt'
 import { fileTal, sacrificesOf } from '../lib/tal'
 import Setup from './Setup'
+import { sayMove } from '../lib/voice'
 import { useWheel } from '../lib/wheel'
 
 
@@ -47,6 +49,7 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
   const [asking, setAsking] = useState(false)     // really resign?
   const [card, setCard] = useState(true)          // the result card, until you close it
   const [says, setSays] = useState(null)          // what the opponent just said
+  const [peek, setPeek] = useState(false)
   const [time, setTime] = useState(() => read('clock', { white: 0, black: 0 }))
   const gRef = useRef(g), queueRef = useRef(NONE), heard = useRef(g.moves.length), timeRef = useRef(time)
   const chance = useRef(null), heardAt = useRef(g.moves.length)
@@ -91,7 +94,7 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
       const file = (row) => patch((x) => ({ reviews: { ...x.reviews, [count - 1]: row } }))
       const unread = count > (cur.start?.length || 0) && !cur.reviews[count - 1] && !cur.ended
       const began = Date.now(), left = clock[2] ? timeRef.current[p.turn] : null
-      const theory = cur.opening ? { opening: cur.opening, variations: cur.variations !== false, met: metAt(cur.opening, here) } : {}
+      const theory = cur.opening ? { opening: cur.opening, variations: cur.variations !== false, met: metAt(cur.opening, here), ...(cur.people ? { people: true } : {}) } : {}
       const answer = !done && p.turn !== human ? reply(bot, { moves: cur.moves, recent: cur.recent, lesson: theory, left }, signal) : null
       answer?.catch(() => {})
       setThinking(Boolean(answer))
@@ -263,6 +266,12 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
 
   // one press shows the move; the arrow follows if a deeper look finds a better one
   const hint = () => { if (canHint) { if (step < 2) tell('hint'); setStep(2) } }
+  // against real people the book ends early: say so, and make a question of it
+  const odd = (i) => lesson && g.people && live && !warn && rows[i] && rows[i].label !== 'book' ? rows[i] : null
+  const slip = (i) => (BAD.includes(odd(i)?.label) ? odd(i) : null)
+  const held = myTurn && step < 2 && !slip(n - 1) && slip(n - 3) && rows[n - 2]       // what you answered stays up to be read
+  const astray = held ? slip(n - 3) : tip?.lesson ? null : odd(myTurn ? n - 1 : n - 2)
+  const off = astray ? <Astray key={n} row={astray} answer={held || (myTurn ? null : rows[n - 1])} foe={foe} shown={step > 1 ? look : null} first={rows[n - 3]?.label === 'book' || n < 4} /> : null
   const whisper = tal && myTurn && look?.sacrifice?.verdict === 'sound'
 
   const person = (side) => (
@@ -270,11 +279,17 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
       time={clock[2] ? time[side] : null} active={fresh && pos.turn === side && !over} thinking={thinking && side !== human} says={chatty && side !== human ? says : null} />
   )
   const ended = over && live && fresh
+  // blindfold: what you can still see. Everything comes back when the game is over, or while you peek
+  const blind = g.blind && !over ? g.blind : null, seenNow = blind === 'empty' ? 0 : blind === 'fade' ? Math.max(0, 1 - n / 20) : 1
+  const heardSan = pos?.san[n - 1]
+  useEffect(() => { if (g.blind && fresh && heardSan && !yours(n - 1)) sayMove(heardSan) }, [fresh, n, heardSan])       // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!peek) return undefined; const off = () => setPeek(false); addEventListener('pointerup', off); addEventListener('blur', off); return () => { removeEventListener('pointerup', off); removeEventListener('blur', off) } }, [peek])
   const say = error ? <p className="error">{error} <button className="text" onClick={() => setResume((r) => r + 1)}>Try again</button></p>
+    : g.blind && !over && live ? <p>{n ? <>{yours(n - 1) ? 'You' : foe} played <b>{heardSan && fresh ? heardSan : '…'}</b>.</> : 'The pieces are set up as always.'} {myTurn && 'Your move.'}</p>
     : warn && live ? <div className="off-line" role="alert"><p><b>{warn.san}</b> leaves the {short(g.opening)}. The line goes <b>{warn.off_line.map((x) => x.san).join(' or ')}</b>.</p><div className="row"><button className="go" onClick={back} autoFocus>Try again</button><button onClick={playOn}>Play on</button></div></div>
       : whisper ? <p className="whisper"><Icon name="flame" size={20} />Look at their king.</p>
-        : lesson && live && tip?.lesson ? <><p><b>{step > 1 ? `${tip.lesson.next[0].san}.` : 'Your move.'}</b> {step > 1 ? tip.lesson.note || tip.lesson.next[0].text : 'What does theory play here?'}</p>{others.length > 0 && !step && <Others list={others} foe={foe} />}</>
-          : lesson && live && myTurn && tip?.plan && step === 0 && !row?.off_line && rows[lastYours]?.label === 'book' ? <p>That was all the theory. Play on.</p>
+        : held ? off : lesson && live && tip?.lesson ? <><p><b>{step > 1 ? `${tip.lesson.next[0].san}.` : 'Your move.'}</b> {step > 1 ? tip.lesson.note || tip.lesson.next[0].text : 'What does theory play here?'}</p>{others.length > 0 && !step && <Others list={others} foe={foe} />}</>
+          : off ? off : lesson && live && myTurn && tip?.plan && step === 0 && !row?.off_line && rows[lastYours]?.label === 'book' ? <p>That was all the theory. Play on.</p>
             : coached && readRow ? <Comment row={readRow} onShow={isNotable(readRow.label) && readRow.best !== readRow.uci && !tal ? () => { setView(lastYours); setDraw({ move: readRow.best }) } : null} /> : null
 
   const sacs = tal && ended ? sacrificesOf(g) : null
@@ -286,9 +301,9 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
       <span className="evalbar-gap" />
       <div className="board-col">
         {person(other(orientation))}
-        <div className="board-box">
-          <Board fen={pos ? fen : undefined} fallen={ended && winner && !/time/.test(g.ended?.text || '') ? other(winner) : null} orientation={orientation} legal={myTurn ? pos.legal : NONE} turn={fen.split(' ')[1] === 'b' ? 'black' : 'white'} inCheck={Boolean(pos?.san[ply - 1]?.match(/[+#]/))}
-            lastMove={g.moves[ply - 1]} canMove={(c) => myTurn && c === human[0]} onMove={(uci) => { setLook(null); setDraw(null); push(uci) }}
+        <div className={`board-box ${blind && !peek ? `blind ${blind}` : ''}`} style={blind ? { '--seen': seenNow } : undefined}>
+          <Board fen={pos ? fen : undefined} fallen={ended && winner && !/time/.test(g.ended?.text || '') ? other(winner) : null} orientation={orientation} legal={myTurn ? pos.legal : NONE} turn={fen.split(' ')[1] === 'b' ? 'black' : 'white'} inCheck={blind !== 'empty' && Boolean(pos?.san[ply - 1]?.match(/[+#]/))}
+            lastMove={blind === 'empty' && !peek ? undefined : g.moves[ply - 1]} canMove={(c) => myTurn && c === human[0]} onMove={(uci) => { setLook(null); setDraw(null); push(uci) }}
             arrows={arrows} marks={marks} badges={badges} premoveFor={canPremove ? human : null} queue={canPremove ? queue : NONE} onQueue={(q) => { if (q.length > queue.length) sound('move', 0.45); setQueue(q) }} />
           {ended && card && (
             <div className={`finish ${winner ? 'after' : ''}`} role="dialog" aria-label="Game over">
@@ -311,6 +326,8 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
         </header>
         {(say || (!live && tall > 0)) && <div className="say-slot" ref={slot} style={live ? undefined : { minHeight: tall }}>{say && <div className="say" aria-live="polite">{say}</div>}</div>}
         <Moves sans={(pos?.san || []).slice(0, n)} reviews={coached ? rows : NONE} ply={ply} onPick={go} empty="" />
+        {blind && <TypeMove fen={pos?.fen} legal={myTurn ? pos.legal : NONE} ready={myTurn} onMove={(uci) => { setLook(null); setDraw(null); push(uci) }}
+          peeks={g.peeks || 0} onPeek={(on) => { setPeek(on); if (on && !peek) patch((x) => ({ peeks: (x.peeks || 0) + 1 })) }} />}
         <div className="steps">
           <button onClick={() => go(0)} disabled={ply === 0} aria-label="First move"><Icon name="first" size={20} /></button>
           <button onClick={() => go((view ?? n) - 1)} disabled={ply === 0} aria-label="Previous move"><Icon name="prev" size={20} /></button>

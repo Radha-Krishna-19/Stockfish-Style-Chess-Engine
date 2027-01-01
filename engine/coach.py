@@ -593,11 +593,11 @@ def lesson(board, name, keys):
         return None
     reached = openings.course(name).reached(keys)
     line = openings.moves_in(board, name)
-    if not reached and not line:
+    attack = name.startswith(openings.romantic.PREFIX)      # this repertoire teaches its own line to the end
+    if not reached and not line and not attack:            # and does not shuffle back to find it
         line = openings.replies_into(board, name)      # one more round away, by another move order
     stage = "after" if reached else "line" if line else "left"
     best = [u for u, loss in openings.sensible(board) if loss <= 12][:2]
-    attack = name.startswith(openings.romantic.PREFIX)      # this repertoire teaches its own line to the end
     moves = line if stage == "line" or (attack and line) else best or line
     legal = {m.uci(): m for m in generate_legal_moves(board)}
     nxt = []

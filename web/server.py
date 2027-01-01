@@ -471,6 +471,7 @@ class MaiaRequest(Position):
     loose: float = Field(default=1.0, ge=0.1, le=4)              # above 1: plays more erratically
     opening: str | None = Field(default=None, max_length=120)
     variations: bool = True
+    people: bool = False                 # in a lesson: answer as people really do, not as the book does
     met: dict[str, int] = Field(default_factory=dict, max_length=40)
 
 
@@ -484,6 +485,8 @@ def maia_move(req: MaiaRequest):
     if game_result(board, counts) is not None:
         raise HTTPException(409, "The game is already over.")
     move, options = _lesson_reply(req, board, trail) if req.opening else (None, [])
+    if move and req.people and openings.human_may_stray(board, req.opening, [k for _, k in trail]):
+        move = None
     uci, p = maia.choose(req.rating, boards, random, req.fen == START_FEN, req.loose)
     # the moves such a person would consider; the page may strike out the blunders among them.
     # Empty when an opening lesson has already decided the move.

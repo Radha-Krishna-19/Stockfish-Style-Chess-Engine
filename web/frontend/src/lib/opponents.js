@@ -85,7 +85,7 @@ export async function reply(o, { moves, recent, lesson, left }, signal) {
   // Stockfish always opens the same way, so the first moves are chosen as a strong person would
   if (lesson.opening || moves.length < 10) {
     const r = await maiaMove({ moves, rating: 1900, loose: 0.8, ...lesson }, signal)
-    if (moves.length < 10 || r.options?.length) return r
+    if (moves.length < 10 || r.options?.length || (lesson.people && moves.length < 20)) return r
   }
   const job = { moves, ms: left ? Math.min(1000, left * 25) : o.elo ? 300 : 900, signal, options: { UCI_LimitStrength: Boolean(o.elo), ...(o.elo ? { UCI_Elo: o.elo } : {}) } }
   const r = await helper().search(job), own = r.lines.find((l) => l.uci === r.best)

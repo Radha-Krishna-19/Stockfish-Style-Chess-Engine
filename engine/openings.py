@@ -383,6 +383,16 @@ def respond(board, name, keys, variations=True, met=None, rng=random):
     return rng.choices(options, pick_from)[0], options
 
 
+def human_may_stray(board, name, keys, rng=random):
+    """In a lesson against "real people": does the next reply come from the human model instead
+    of the book? Always once the opening is on the board. Before that only now and then, or you
+    would rarely reach the opening you came to learn; but "Everything" leaves the book at once
+    after the first move, because there the whole game is the lesson."""
+    if name[len(romantic.PREFIX):] in romantic.ALL.values() and name.startswith(romantic.PREFIX):
+        return len(keys) > 2
+    return course(name).reached(keys) or rng.random() < 0.2
+
+
 def _family(name):
     return name.split(":")[0]
 
