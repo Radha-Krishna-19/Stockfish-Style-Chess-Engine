@@ -30,13 +30,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from engine.board import Board, square_to_uci  # noqa: E402
+from engine.board import Board, WHITE, square_to_uci  # noqa: E402
 from engine.movegen import generate_legal_moves, in_check  # noqa: E402
 from engine.notation import to_san  # noqa: E402
 from engine.rules import game_result, winner_side  # noqa: E402
 from engine.search import Search, MATE_THRESHOLD  # noqa: E402
-from engine import bots, coach, openings  # noqa: E402
-from engine.explain import explain  # noqa: E402
+from engine import bots, coach, endgames, openings  # noqa: E402
+from engine.explain import bait_line, explain  # noqa: E402
 from engine.evaluate import CHECKMATE_SCORE  # noqa: E402
 from engine.rules import CHECKMATE  # noqa: E402
 from maia import player as maia  # noqa: E402
@@ -381,6 +381,8 @@ class WordsRequest(Position):
     mine: bool = True                    # the last move was the player's
     opening: str | None = Field(default=None, max_length=120)
     rating: int | None = Field(default=None, ge=1100, le=1900)       # compare with people of this rating
+    replies: Thought | None = None       # the answers asked for in `ask`, searched: was the move tricky?
+    tricky: bool = False                 # an earlier look said it was
 
 
 def _given(board, thought, counts):
@@ -420,6 +422,13 @@ def coach_words(req: WordsRequest):
         if req.rating:
             r, p = _people(req.rating, boards[:-1], from_start)
             row["people"] = {"rating": r, "played": round(p.get(move.uci(), 0), 3), "best": round(p.get(an.best.uci(), 0), 3)}
+            if result is None and coach.may_be_tricky(row, row["score_after"] * (1 if row["white"] else -1), req.tricky):
+                r, p = _people(req.rating, boards, from_start)
+                if req.replies:
+                    coach.tricky(row, board, p, {x.uci: x.score for x in req.replies.lines if x.uci in p}, r)
+                else:                       # the page searches the answers people would give, and asks again
+                    likely = [u for u in sorted(p, key=p.get, reverse=True) if p[u] >= 0.04][:6]
+                    row["ask"] = list(dict.fromkeys(likely + ([req.now.lines[0].uci] if req.now and req.now.lines else [])))
         out["review"] = row
     if req.look and req.now and result is None:
         an = _given(board, req.now, counts)
@@ -441,6 +450,8 @@ class ExplainRequest(Position):
     now: Thought | None = None           # after it; None if the game is over
     taken: Thought | None = None         # after the offered piece was taken with `want`
     threat: Line | None = None           # the mover's next move if the other side passed
+    replies: Thought | None = None       # as in WordsRequest
+    tricky: bool = False
     rating: int | None = Field(default=None, ge=1100, le=1900)
 
 
@@ -449,7 +460,7 @@ def coach_explain(req: ExplainRequest):
     """Why the last move got its label: a few sentences, the lines that prove it, the pattern."""
     if not req.moves:
         raise HTTPException(400, "There is no move to explain.")
-    row = coach_words(WordsRequest(fen=req.fen, moves=req.moves, before=req.before, now=req.now, rating=req.rating, mine=False))["review"]
+    row = coach_words(WordsRequest(fen=req.fen, moves=req.moves, before=req.before, now=req.now, rating=req.rating, replies=req.replies, tricky=req.tricky, mine=False))["review"]
     boards = []
     board, _, counts = _replay(req, None, boards)
     was = boards[-2]
@@ -462,6 +473,11 @@ def coach_explain(req: ExplainRequest):
         b = board.copy()
         b.make_move(next(m for m in generate_legal_moves(board) if m.uci() == out["want"]))
         out = explain(was, move, row, _given(was, req.before, {}), after, _given(b, req.taken, {}), threat, back)
+    if row.get("tricky"):
+        legal = generate_legal_moves(board)
+        fell = next((x for x in req.replies.lines if to_san(board, next(m for m in legal if m.uci() == x.uci), legal) == row["tricky"]["bait"]), None)
+        if fell:
+            out["lines"] = [x for x in (bait_line(board, fell.pv or [fell.uci], -fell.score, was.side_to_move, row["tricky"]["bait"]),) if x] + out["lines"][:2]
     return {"row": row, **out}
 
 
@@ -868,6 +884,36 @@ def next_puzzle(req: NextPuzzle):
 @app.get("/api/train/tal")
 def tal_games():
     return {"games": _training_set("tal")}
+
+
+class EndgameRequest(BaseModel):
+    kind: str | None = Field(default=None, pattern="^(q|r|bb|bn|nn)$")     # a new position of this kind
+    fen: str | None = Field(default=None, max_length=100)                  # or: the position now, White or Black to move
+    near: int | None = Field(default=None, ge=2, le=40)
+
+
+@app.post("/api/endgame")
+def endgame(req: EndgameRequest):
+    """A basic checkmate to practise. With Black to move, the lone king answers as well as possible."""
+    if req.fen is None:
+        if req.kind is None:
+            raise HTTPException(400, "Which endgame?")
+        return {"reply": None, "over": None, **endgames.status(endgames.start(req.kind, near=req.near))}
+    try:
+        board = Board.from_fen(req.fen)
+    except ValueError:
+        raise HTTPException(400, "That position cannot be read.")
+    if endgames.squares(board) is None:
+        raise HTTPException(400, "That is not one of the basic endgames.")
+    reply, end = None, endgames.over(board)
+    if end is None and board.side_to_move != WHITE:
+        m = endgames.defend(board)
+        reply = m.uci()
+        board.make_move(m)
+        end = endgames.over(board)
+    if end:
+        return {"reply": reply, "over": end, "fen": board.to_fen(), "mate_in": None, "best": [], "step": None, "text": None}
+    return {"reply": reply, "over": None, **endgames.status(board)}
 
 
 # Read the opening theory while the first page loads, so the first move is not slow.

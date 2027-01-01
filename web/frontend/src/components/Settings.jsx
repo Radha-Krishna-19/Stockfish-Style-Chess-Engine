@@ -27,7 +27,7 @@ export default function Settings() {
           <div className="swatches">{Object.entries(BOARDS).map(([k, b]) => (
             <button key={k} aria-pressed={look.board === k} onClick={() => setLook({ ...look, board: k })}><i style={{ background: `conic-gradient(${b.dark} 25%, ${b.light} 0 50%, ${b.dark} 0 75%, ${b.light} 0)` }} />{b.name}</button>))}</div>
           <span className="label">Pieces</span>
-          <div className="swatches">{Object.entries(PIECES).map(([k, name]) => <button key={k} aria-pressed={set === k} onClick={() => setPieces(k)}><img src={`/pieces/${k}/wN.svg`} alt="" />{name}</button>)}</div>
+          <div className="swatches sets">{Object.entries(PIECES).map(([k, name]) => <button key={k} aria-pressed={set === k} onClick={() => setPieces(k)}><img src={`/pieces/${k}/wN.svg`} alt="" />{name}</button>)}</div>
           <button className="sound" aria-pressed={snd} onClick={() => { setSound(!snd); setSnd(!snd); sound('move') }}><Icon name={snd ? 'sound' : 'mute'} />Sound {snd ? 'on' : 'off'}</button>
           <button className="sound" aria-pressed={pace === 'fast'} onClick={() => setPace(pace === 'fast' ? 'human' : 'fast')}><Icon name="clock" />Opponents move {pace === 'fast' ? 'fast' : 'at a human pace'}</button>
         </div>

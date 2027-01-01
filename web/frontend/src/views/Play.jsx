@@ -311,7 +311,7 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
               <div className="finish-body">
                 <p className="finish-score">{tag === '1/2-1/2' ? '½ – ½' : tag.replace('-', ' – ')}</p>
                 {sacs ? <TalLine s={sacs} /> : accuracy !== null && <p className="muted"><Count to={accuracy} />% accuracy</p>}
-                <button className="go big" disabled={n < 2} onClick={() => onReview({ moves: g.moves, reviews: g.reviews, human })}>Game review</button>
+                <button className="go big" disabled={n < 2} onClick={() => onReview({ moves: g.moves, reviews: g.reviews, human, bot: title, tag })}>Game review</button>
                 <div className="finish-row"><button onClick={onAgain}>{lesson ? 'Again' : 'Rematch'}</button><button onClick={onNew}>New game</button></div>
               </div>
             </div>
@@ -335,7 +335,7 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
           <button onClick={() => go(n)} disabled={live} aria-label="Latest move"><Icon name="last" size={20} /></button>
         </div>
         {asking ? <div className="tools confirm"><span>Resign?</span><button className="danger" onClick={resign}>Yes</button><button onClick={() => setAsking(false)}>No</button></div>
-          : ended ? <div className="tools confirm"><button className="go" onClick={() => onReview({ moves: g.moves, reviews: g.reviews, human })}>Review</button><button onClick={onAgain}>{lesson ? 'Again' : 'Rematch'}</button><button onClick={onNew}>New</button></div>
+          : ended ? <div className="tools confirm"><button className="go" onClick={() => onReview({ moves: g.moves, reviews: g.reviews, human, bot: title, tag })}>Review</button><button onClick={onAgain}>{lesson ? 'Again' : 'Rematch'}</button><button onClick={onNew}>New</button></div>
             : (
               <div className="tools">
                 <button onClick={() => (n < 2 + (g.start?.length || 0) ? onNew() : setAsking(true))}><Icon name="flag" size={20} /><span>{n < 2 + (g.start?.length || 0) ? 'Leave' : 'Resign'}</span></button>

@@ -344,6 +344,9 @@ def explain(board, move, row, before, after=None, taken=None, threat=None, back=
             note = next((n for k, n in openings.NOTES.items() if text.rstrip(".").endswith(k.split(": ")[-1])), None)
             if note:
                 points.append(note)
+        if label == "tricky":
+            points.append(row["text"])
+            does = ""
         if in_check(board):
             if len(generate_legal_moves(board)) <= 3:
                 points.append(f"{me} is in check and has {_few(len(generate_legal_moves(board)))}.")
@@ -372,12 +375,17 @@ def explain(board, move, row, before, after=None, taken=None, threat=None, back=
             lines.insert(0, t)
         found = pattern(board, move) if label != "book" else None
         card = (_card(found) if found and not (back and found[0] == "hanging") else None) or card
-        if label == "good" and row["best_san"] and row["best"] != row["uci"]:
+        if label in ("good", "tricky") and row["best_san"] and row["best"] != row["uci"]:
             lines.append(good(f"A little better: {row['best_san']}"))
         if len(points) < 2 and label not in ("book", "forced"):
             points.append(f"After it, {standing(played, side)}.")
     want = taker.uci() if taker and not taken and not (offered and label not in ("brilliant", "brave")) else None
     return {"points": [p for p in points if p][:4], "pattern": card, "lines": [x for x in lines if x][:3], "want": want}
+
+
+def bait_line(board, ucis, score, side, san):
+    """What happens when a tricky move works: the natural answer, and the punishment."""
+    return line(board, ucis, "bait", f"If they fall for it: {san}", 0, score, side)
 
 
 def _few(n):

@@ -85,3 +85,14 @@ def test_endpoint_rejects_nonsense():
     assert c.post("/api/coach/explain", json={"moves": [], "before": line}).status_code == 400
     r = c.post("/api/coach/explain", json={"moves": ["e2e4"], "before": line, "now": {"lines": [{"uci": "e7e5", "score": -20, "pv": ["e7e5"]}], "depth": 10}})
     assert r.status_code == 200 and r.json()["points"] and r.json()["row"]["san"] == "e4"
+
+
+def test_a_tricky_move_is_one_that_people_answer_wrongly():
+    b = after(["e2e4", "c7c6", "d2d4", "d7d5"])
+    row = {"label": "good", "loss": 4.0}
+    assert coach.may_be_tricky(row, 10) and not coach.may_be_tricky({"label": "best", "loss": 0}, 10)
+    people = {"b1c3": 0.5, "e4d5": 0.3, "e4e5": 0.15}
+    assert not coach.tricky(dict(row), b, people, {"b1c3": 20, "e4d5": 10, "e4e5": 25}, 1500)     # every answer is fine
+    assert not coach.tricky(dict(row), b, people, {"b1c3": 20}, 1500)                              # too little is known
+    assert coach.tricky(row, b, people, {"b1c3": -150, "e4d5": -200, "e4e5": 30}, 1500)
+    assert row["label"] == "tricky" and row["tricky"] == {"share": 0.84, "rating": 1500, "bait": "Nc3", "answer": "e5"}

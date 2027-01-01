@@ -9,7 +9,8 @@ export function winChance(cp) {
 export const LABELS = [
   { key: 'brilliant', name: 'Brilliant', color: '#25a898' },
   { key: 'great', name: 'Great', color: '#5f8fc0' },
-  { key: 'brave', name: 'Brave sacrifice', color: '#d0653a' },
+  { key: 'tricky', name: 'Tricky', color: '#9a6fc4' },
+  { key: 'brave', name: 'Brave', color: '#d0653a' },
   { key: 'best', name: 'Best', color: '#7da552' },
   { key: 'excellent', name: 'Excellent', color: '#7da552' },
   { key: 'good', name: 'Good', color: '#8aa477' },
@@ -22,7 +23,7 @@ export const LABELS = [
 ]
 export const LABEL = Object.fromEntries(LABELS.map((l) => [l.key, l]))
 // Good moves are the normal case, so only these are marked on the scoresheet. The board shows them all.
-export const isNotable = (key) => ['brilliant', 'great', 'brave', 'inaccuracy', 'mistake', 'miss', 'blunder'].includes(key)
+export const isNotable = (key) => ['brilliant', 'great', 'tricky', 'brave', 'inaccuracy', 'mistake', 'miss', 'blunder'].includes(key)
 export const isBad = (key) => ['mistake', 'miss', 'blunder'].includes(key)
 
 // Per-move accuracy from win-chance loss (Lichess formula).
@@ -37,6 +38,20 @@ export function accuracyOf(rows, white) {
 export function countLabels(rows, white) {
   const out = Object.fromEntries(LABELS.map((l) => [l.key, 0]))
   for (const r of rows) if (r && r.white === white) out[r.label] += 1
+  return out
+}
+
+// Where a game was won and lost. A move belongs to the opening while it is book or early, and to
+// the endgame once most pieces are gone (queens 9, rooks 5, minor pieces 3: under 27 on the board).
+const SIZE = { q: 9, r: 5, b: 3, n: 3 }
+export function phaseOf(fen, ply, label) {
+  const left = [...fen.split(' ')[0].toLowerCase()].reduce((n, c) => n + (SIZE[c] || 0), 0)
+  return left < 27 ? 'endgame' : label === 'book' || ply <= 20 ? 'opening' : 'middlegame'
+}
+/** Accuracy by phase: {opening: {white: 91, black: null}, ...} */
+export function phases(rows, fens) {
+  const out = {}
+  for (const p of ['opening', 'middlegame', 'endgame']) { const mine = rows.map((r, i) => (r && fens[i] && phaseOf(fens[i], i + 1, r.label) === p ? r : null)); out[p] = { white: accuracyOf(mine, true), black: accuracyOf(mine, false) } }
   return out
 }
 

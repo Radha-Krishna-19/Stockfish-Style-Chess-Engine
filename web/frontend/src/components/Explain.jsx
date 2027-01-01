@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { LABEL } from '../lib/review'
+import { peopleSay } from '../lib/coach'
 import Icon from './Icon'
 import Sign from './Sign'
 
@@ -33,6 +34,7 @@ export default function Explain({ row, why, ply, shown, onShow, failed }) {
               <p className="proof-note">{step && shown.at < line.moves.length ? step.note || `${step.white ? 'White' : 'Black'} plays ${step.san}.` : line.end}</p></div>
           </div>)
       })}
+      {why && row.label !== 'tricky' && peopleSay(row) && <p className="muted people">{peopleSay(row)}</p>}
       {why?.pattern && <p className="pattern"><b>{why.pattern.name}</b> {why.pattern.detail} <span>{why.pattern.tip}</span></p>}
     </div>
   )

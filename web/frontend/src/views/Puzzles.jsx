@@ -7,6 +7,7 @@ import { applyUci, sideToMove } from '../lib/game'
 import { soundFor } from '../lib/sound'
 import { markSolved, useStored } from '../lib/store'
 import { RATE, rate } from '../lib/tal'
+import Endgames from './Endgames'
 
 const NONE = []
 const sleep = (ms) => new Promise((ok) => { setTimeout(ok, ms) })
@@ -16,7 +17,8 @@ export default function Puzzles() {
   const [mistakes] = useStored('mistakes', [])
   const [mode, setMode] = useState('rated')
   const mine = useMemo(() => mistakes.filter((m) => !m.solved), [mode]) // eslint-disable-line react-hooks/exhaustive-deps
-  const tabs = <div className="tabs" role="group" aria-label="Which puzzles"><button aria-pressed={mode === 'rated'} onClick={() => setMode('rated')}>Puzzles</button><button aria-pressed={mode === 'mine'} onClick={() => setMode('mine')}>My mistakes{mine.length ? ` (${mine.length})` : ''}</button></div>
+  const tabs = <div className="tabs three" role="group" aria-label="Which puzzles"><button aria-pressed={mode === 'rated'} onClick={() => setMode('rated')}>Puzzles</button><button aria-pressed={mode === 'mine'} onClick={() => setMode('mine')}>Mistakes{mine.length ? ` (${mine.length})` : ''}</button><button aria-pressed={mode === 'end'} onClick={() => setMode('end')}>Endgames</button></div>
+  if (mode === 'end') return <Endgames tabs={tabs} />
   return mode === 'rated' ? <Rated key="r" set="puzzles" tabs={tabs} /> : <Mine tabs={tabs} list={mine} />
 }
 

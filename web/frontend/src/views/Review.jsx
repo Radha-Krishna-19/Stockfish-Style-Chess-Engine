@@ -3,13 +3,15 @@ import Board, { EvalBar } from '../components/Board'
 import Explain from '../components/Explain'
 import Icon from '../components/Icon'
 import Lines from '../components/Lines'
+import Report from '../components/Report'
 import Moves from '../components/Moves'
 import Sign from '../components/Sign'
+import { glide } from '../lib/motion'
 import { positionOf, sanToUci } from '../lib/api'
 import { explainMove, judge } from '../lib/coach'
 import { START_FEN, applyUci, formatScore } from '../lib/game'
 import { useLines } from '../lib/lines'
-import { LABEL, LABELS, accuracyOf, countLabels, sansFromPgn, toPgn, winChance } from '../lib/review'
+import { LABEL, accuracyOf, sansFromPgn, toPgn, winChance } from '../lib/review'
 import { soundFor } from '../lib/sound'
 import { Count } from './Play'
 import { useWheel } from '../lib/wheel'
@@ -41,7 +43,7 @@ export default function Review({ given, onBack }) {
 }
 
 const NONE = []
-const VERSION = 2            // reviews saved by an older coach are made again (engine/coach.py)
+const VERSION = 3            // reviews saved by an older coach are made again (engine/coach.py)
 /** Your own line, tried out from move `from` of the game. Stockfish judges each move and shows what is best now. */
 function useTry(moves, line) {
   const [sans, setSans] = useState(NONE), [rows, setRows] = useState({}), [error, setError] = useState('')
@@ -68,7 +70,8 @@ function Reviewed({ game, onClose }) {
   const { moves } = game
   const [rows, setRows] = useState(() => moves.map((_, i) => (game.reviews?.[i]?.v === VERSION ? game.reviews[i] : undefined)))
   const [pos, setPos] = useState(null)
-  const [ply, setPly] = useState(0)
+  const [started, setStarted] = useState(false)  // the report comes first, over the final position
+  const [ply, setPly] = useState(moves.length)
   const [flip, setFlip] = useState(game.human === 'black')
   const [error, setError] = useState('')
   const [again, setAgain] = useState(0)
@@ -82,13 +85,16 @@ function Reviewed({ game, onClose }) {
   const mine = useTry(moves, guide ? null : line), exploring = Boolean(line) && !guide
   const cur = useMemo(() => (line ? [...moves.slice(0, line.from), ...line.moves.slice(0, line.at)] : moves.slice(0, ply)), [moves, line, ply]), curKey = cur.join(' ')
   const lines = useLines(cur)
-  const goTo = (p) => { setLine(null); setPly(Math.max(0, Math.min(total, p))) }
+  const goTo = (p) => { setLine(null); setStarted(true); setPly(Math.max(0, Math.min(total, p))) }
+  const begin = () => { quiet.current = false; glide(() => goTo(Math.min(1, total))) }
   const step = (d) => {
+    if (!started) { if (d > 0) begin(); else goTo(total - 1); return }
     if (!line) goTo(ply + d)
     else if (line.at + d < 1) { if (guide) setLine(null); else goTo(line.from) }
     else setLine({ ...line, at: Math.min(line.moves.length, line.at + d) })
   }
   const tryMove = (uci) => {
+    setStarted(true)
     if (line) setLine({ from: line.from, moves: line.moves[line.at] === uci ? line.moves : [...line.moves.slice(0, line.at), uci], at: line.at + 1 })
     else if (moves[ply] === uci) setPly(ply + 1)
     else setLine({ from: ply, moves: [uci], at: 1 })
@@ -131,21 +137,22 @@ function Reviewed({ game, onClose }) {
   // why this move got its label; the next move is prepared while you read
   const told = why?.key === moves.slice(0, ply).join(' ') ? why : null
   useEffect(() => {
-    if (!pos || !ply || exploring) return undefined
+    if (!pos || !ply || exploring || !started) return undefined
     const ctl = new AbortController()
-    const about = (n) => explainMove({ moves: moves.slice(0, n), here: pos.fens[n], check: /[+#]/.test(pos.san[n - 1]), over: n === total && Boolean(pos.result) }, ctl.signal)
+    const about = (n) => explainMove({ moves: moves.slice(0, n), here: pos.fens[n], check: /[+#]/.test(pos.san[n - 1]), over: n === total && Boolean(pos.result), tricky: rowsRef.current[n - 1]?.label === 'tricky' }, ctl.signal)
     const run = async () => {
       await new Promise((ok) => { setTimeout(ok, 160) })          // not for moves you only scroll past
       if (ctl.signal.aborted) return
       const w = await about(ply)
       if (ctl.signal.aborted) return
       setWhy({ key: moves.slice(0, ply).join(' '), ...w })
-      setRows((x) => { if (!x[ply - 1] || x[ply - 1].label === w.row.label) return x; const y = [...x]; y[ply - 1] = w.row; return y })
+      setRows((x) => { const old = x[ply - 1]; if (!old || old.label === w.row.label || (['brilliant', 'great'].includes(old.label) && w.row.loss <= 3)) return x;     // on the line between two signs: keep the first
+        const y = [...x]; y[ply - 1] = w.row; return y })
       if (ply < total) await about(ply + 1)
     }
     run().catch((e) => { if (e.name !== 'AbortError' && !ctl.signal.aborted) setWhy({ key: moves.slice(0, ply).join(' '), failed: true }) })
     return () => ctl.abort()
-  }, [pos, ply, moves, total, exploring])
+  }, [pos, ply, moves, total, exploring, started])
   // a move clicked in the engine lines: put it on the board, on top of what is there
   const follow = (pv, n) => setLine(line ? { from: line.from, moves: [...line.moves.slice(0, line.at), ...pv], at: line.at + n } : { from: ply, moves: pv, at: n })
   const show = (k, at) => setLine({ k, at, from: ply - told.lines[k].back, moves: told.lines[k].moves.map((m) => m.uci) })
@@ -155,7 +162,6 @@ function Reviewed({ game, onClose }) {
 
   const ready = rows.filter(Boolean).length
   const evals = useMemo(() => { const out = [20]; for (const r of rows) { if (!r) break; out.push(r.score_after) } return out }, [rows])
-  const counts = { white: countLabels(rows, true), black: countLabels(rows, false) }
   const row = exploring ? mine.row : rows[ply - 1]
   const last = cur.at(-1), best = exploring ? lines?.[0]?.uci : null
   const fen = !pos ? undefined : line ? line.moves.slice(0, line.at).reduce(applyUci, pos.fens[line.from]) : pos.fens[ply]
@@ -168,15 +174,22 @@ function Reviewed({ game, onClose }) {
     a.download = 'game.pgn'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }
 
+  // the next move with this sign, after the one on the board
+  const jump = (label, white) => {
+    const all = rows.map((x, i) => (x?.label === label && x.white === white ? i + 1 : 0)).filter(Boolean)
+    if (all.length) goTo((started && all.find((p) => p > ply)) || all[0])
+  }
+  const foe = game.bot || 'Opponent', names = game.human ? { [game.human]: 'You', [game.human === 'white' ? 'black' : 'white']: foe } : { white: 'White', black: 'Black' }
+  const tag = game.tag || (pos?.winner ? (pos.winner === 'white' ? '1-0' : '0-1') : pos?.result ? '1/2-1/2' : null), won = tag && tag !== '*' ? (tag === '1/2-1/2' ? { white: '½', black: '½' } : { white: tag[0], black: tag[2] }) : null
+  const graph = <EvalGraph evals={evals} total={total + 1} rows={rows} ply={ply} onPick={goTo} />
   return (
-    <>
       <section className="stage" ref={stage}>
         <EvalBar orientation={flip ? 'black' : 'white'} cp={score} label={formatScore(score ?? 0)} />
         <div className="board-col">
           <Board orientation={flip ? 'black' : 'white'} fen={fen} lastMove={last}
             legal={here?.key === curKey ? here.legal : NONE} turn={cur.length % 2 ? 'black' : 'white'} canMove={(c) => Boolean(fen) && c === (cur.length % 2 ? 'b' : 'w')} onMove={tryMove} inCheck={Boolean(san?.match(/[+#]/))}
-            arrows={guide ? [] : line ? (best ? [{ startSquare: best.slice(0, 2), endSquare: best.slice(2, 4), kind: 'best' }] : []) : showArrow ? [{ startSquare: row.best.slice(0, 2), endSquare: row.best.slice(2, 4), kind: 'best' }] : []}
-            badges={row && !guide ? [{ key: curKey, square: row.uci.slice(2, 4), label: row.label }] : []} />
+            arrows={guide ? [] : line ? (best ? [{ startSquare: best.slice(0, 2), endSquare: best.slice(2, 4), kind: 'best' }] : []) : showArrow && started ? [{ startSquare: row.best.slice(0, 2), endSquare: row.best.slice(2, 4), kind: 'best' }] : []}
+            badges={row && !guide && started ? [{ key: curKey, square: row.uci.slice(2, 4), label: row.label }] : []} />
           <div className="stepper">
             <button onClick={() => goTo(0)} aria-label="Start"><Icon name="first" /></button>
             <button onClick={() => step(-1)} aria-label="Previous move"><Icon name="prev" /></button>
@@ -185,13 +198,17 @@ function Reviewed({ game, onClose }) {
             <button onClick={() => goTo(total)} aria-label="End"><Icon name="last" /></button>
           </div>
         </div>
+        {!started ? (
+          <aside className="side side-report"><Report rows={rows} fens={pos?.fens} names={names} result={won} ready={ready} total={total} graph={graph} onPick={jump} onStart={begin} />
+            <div className="tools"><button onClick={onClose}><Icon name="plus" size={20} /><span>Another</span></button><button onClick={() => setFlip(!flip)}><Icon name="flip" size={20} /><span>Flip</span></button><button onClick={download} disabled={!pos}><Icon name="save" size={20} /><span>PGN</span></button></div></aside>
+        ) : (
         <aside className="side">
           <div className="review-top">
             <div className="scores">
               {line ? <><div><b>{lines?.[0] ? formatScore(lines[0].cp) : '…'}</b><span className="muted small">{guide ? told?.lines[line.k]?.title : 'Your line'}</span></div><button className="back" onClick={() => (guide ? setLine(null) : goTo(line.from))}>Back to game</button></>
                 : ['white', 'black'].map((s) => { const a = accuracyOf(rows, s === 'white'); return <div key={s}><span className={`swatch ${s}`} /><Count to={a} /><span className="muted small">{s === 'white' ? 'White' : 'Black'}</span></div> })}
             </div>
-            <EvalGraph evals={evals} total={total + 1} rows={rows} ply={ply} onPick={goTo} />
+            {graph}
             <div className={`progress ${ready < total && !error ? '' : 'done'}`} role="progressbar" aria-label="Review" aria-valuenow={ready} aria-valuemax={total}><i style={{ transform: `scaleX(${ready / total})` }} /></div>
           </div>
           {(error || mine.error) && <p className="error">{error || mine.error} <button className="text" onClick={() => setAgain((a) => a + 1)}>Try again</button></p>}
@@ -199,18 +216,9 @@ function Reviewed({ game, onClose }) {
           <div className="why-slot">{!row ? null : exploring ? <div className="say explain"><h2><span className="tag" style={{ '--sign': LABEL[row.label].color }}><Sign label={row.label} /></span>{row.san}<span>{LABEL[row.label].name}</span></h2><p>{row.text}</p></div>
             : <Explain key={ply} row={row} why={told?.points ? told : null} failed={told?.failed} ply={ply} shown={guide ? { k: line.k, at: line.at } : null} onShow={show} />}</div>
           <Moves sans={pos?.san || []} reviews={rows} ply={line ? -1 : ply} onPick={goTo} branch={exploring ? { from: line.from, sans: mine.sans.slice(0, line.moves.length), at: line.at, onPick: (at) => setLine({ ...line, at }) } : null} />
-          <div className="tools"><button onClick={onClose}><Icon name="plus" size={20} /><span>Another</span></button><button onClick={() => setFlip(!flip)}><Icon name="flip" size={20} /><span>Flip</span></button><button onClick={download} disabled={!pos}><Icon name="save" size={20} /><span>PGN</span></button></div>
-        </aside>
+          <div className="tools"><button onClick={() => glide(() => { setLine(null); setPly(total); setStarted(false) }, -1)}><Icon name="list" size={20} /><span>Report</span></button><button onClick={() => setFlip(!flip)}><Icon name="flip" size={20} /><span>Flip</span></button><button onClick={download} disabled={!pos}><Icon name="save" size={20} /><span>PGN</span></button></div>
+        </aside>)}
       </section>
-      <details className="page fold">
-        <summary>All the numbers</summary>
-        <table className="ledger">
-          <thead><tr><th scope="col">Kind of move</th><th scope="col">White</th><th scope="col">Black</th></tr></thead>
-          <tbody>{LABELS.map((l) => (
-            <tr key={l.key}><th scope="row"><span className="tag" style={{ '--sign': l.color }}><Sign label={l.key} /></span>{l.name}</th><td>{counts.white[l.key] || '–'}</td><td>{counts.black[l.key] || '–'}</td></tr>))}</tbody>
-        </table>
-      </details>
-    </>
   )
 }
 
@@ -228,7 +236,7 @@ function EvalGraph({ evals, total, rows, ply, onPick }) {
         <line x1="0" x2={W} y1={H / 2} y2={H / 2} className="g-mid" />
         <line x1={x(ply)} x2={x(ply)} y1="0" y2={H} className="g-cur" />
       </svg>
-      {rows.map((r, i) => r && evals[i + 1] !== undefined && ['brilliant', 'great', 'brave', 'mistake', 'miss', 'blunder'].includes(r.label) && (
+      {rows.map((r, i) => r && evals[i + 1] !== undefined && ['brilliant', 'great', 'tricky', 'brave', 'mistake', 'miss', 'blunder'].includes(r.label) && (
         <i key={i} className="g-dot" style={{ left: `${x(i + 1) / 10}%`, top: `${(y(evals[i + 1]) / H) * 100}%`, background: LABEL[r.label].color }} />))}
     </div>
   )

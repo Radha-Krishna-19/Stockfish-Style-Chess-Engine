@@ -25,9 +25,11 @@ from engine.tactics import (NAME, VALUE, attackers, attacks_from, best_capture, 
 
 SACRIFICE = 110            # centipawns offered before we call it a sacrifice: more than a pawn
 MIN_DEPTH = 4
-VERSION = 2                # goes up when the judging changes, so saved reviews are made again
+VERSION = 3                # goes up when the judging changes, so saved reviews are made again
 GOOD_THEORY = "good theory"
 ONLY_MOVE = 12             # win chance the second-best move must lose for the best one to be "great"
+TRICKY = 0.6               # this share of human replies must go wrong for a move to be "tricky"
+WRONG = 8                  # win chance a reply must throw away to count as going wrong
 LABEL_LIMITS = [("best", 0.4), ("excellent", 2), ("good", 5), ("inaccuracy", 10), ("mistake", 20), ("blunder", 1e9)]
 
 
@@ -337,6 +339,37 @@ def review(board, move, analysis, movetime=0.8, book_name=None, whose="your"):
         "sacrifice": verdict, "text": text,
         "best_text": sentence(board, analysis.best, best_san) if analysis.best and move != analysis.best else None,
     }
+
+
+def may_be_tricky(row, played, before=False):
+    """Worth asking how people would answer it? Not the computer's first choice, but not a real
+    error either, in a game that is still open. `played`: the score for the side that moved."""
+    if before and row["label"] == "mistake" and row["loss"] <= 14:
+        return -200 <= played       # a second look differs a little: no reason to take the sign back
+    return row["label"] in ("excellent", "good", "inaccuracy") and (1 if before else 2) < row["loss"] <= 10 and -170 <= played <= 500
+
+
+def tricky(row, board_after, people, scores, rating):
+    """Turn `row` into a tricky move if most people would answer it wrongly.
+
+    people: {uci: share of players who would play it}; scores: {uci: centipawns for the side
+    replying}, from a search of those same moves. Returns True if it was."""
+    known = {u: p for u, p in people.items() if u in scores}
+    if len(known) < 2 or sum(known.values()) < 0.6:
+        return False
+    best = max(scores.values())
+    wrong = {u: p for u, p in known.items() if win_chance(best) - win_chance(scores[u]) >= WRONG}
+    share = sum(wrong.values()) / sum(known.values())
+    if share < TRICKY:
+        return False
+    legal = {m.uci(): m for m in generate_legal_moves(board_after)}
+    name = lambda u: to_san(board_after, legal[u], list(legal.values()))
+    bait, answer = max(wrong, key=wrong.get), max(scores, key=scores.get)
+    row["label"] = "tricky"
+    row["tricky"] = {"share": round(share, 2), "rating": rating, "bait": name(bait), "answer": name(answer)}
+    row["text"] = (f"Not the computer's first choice, but {round(share * 100)}% of {rating}-rated players answer it wrongly, "
+                   f"most often with {name(bait)}. The right answer is {name(answer)}.")
+    return True
 
 
 def _only_good_move(board, move, analysis, best):

@@ -26,7 +26,7 @@ export default function Games({ onReview, onPlay, onPaste, onAnalyse }) {
         {rated.length > 0 && <div><b>{(rated.reduce((s, g) => s + g.accuracy, 0) / rated.length).toFixed(0)}%</b><span>accuracy</span></div>}
       </div>
       <ul className="game-list">{games.map((g) => (
-        <li key={g.id}><button onClick={() => onReview({ moves: g.moves, reviews: g.reviews, human: g.human })}>
+        <li key={g.id}><button onClick={() => onReview({ moves: g.moves, reviews: g.reviews, human: g.human, bot: g.bot, tag: g.tag })}>
           <span className={`swatch ${g.human}`} title={`You were ${g.human === 'white' ? 'White' : 'Black'}`} /><span className="who"><b>{g.bot}</b><span className="muted">{g.opening || `${Math.ceil(g.moves.length / 2)} moves`}</span></span>
           <span className="acc">{g.accuracy !== null && `${g.accuracy.toFixed(0)}%`}</span><time className="muted">{new Date(g.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</time>
           <span className={`res ${g.outcome}`} role="img" aria-label={MARK[g.outcome][1]}>{MARK[g.outcome][0]}</span></button></li>))}</ul>
