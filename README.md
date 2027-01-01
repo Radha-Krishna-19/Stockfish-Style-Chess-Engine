@@ -39,12 +39,12 @@ calculating inside your browser and keeps the stronger opponents from blundering
 
 | Page | What it does |
 |---|---|
-| **Play** | One slider sets the opponent from 400 to full strength: human-like up to 2400, Stockfish above. Or play Zero, or this project's own engine. All of them, and the hints, refuse a dead draw while a playable move is left. |
+| **Play** | One slider sets the opponent from 400 to full strength: human-like up to 2400, Stockfish above. Or play Zero, or this project's own engine. All of them, and the hints, refuse a dead draw while a playable move is left. Two hints: *Engine* is the best move, *Tactical* the move that people of your opponent's rating most often answer wrongly, with its price if they don't. |
 | **Puzzles** | 4,400 real positions from Lichess, picked near your own puzzle rating, and the mistakes from your games. |
 | **Tal** | Training in attack, after Mikhail Tal. *Be Tal*: find his moves in his own games. *Sacrifice or not?*: real positions where the tempting sacrifice wins, mixed with ones where it loses. *Tal game*: start from a sharp opening, with a count of the sacrifices you found, missed and played too early. |
 | **Openings** | Any of 3,160 named openings, against theory that answers with every sensible reply. *Romantic* is a ready-made gambit repertoire for both colours (the choice of openings follows [Witty Alien's video](https://www.youtube.com/watch?v=zmGrC6HLC1U); every move checked with Stockfish), one gambit at a time or all mixed. Against *Real people* the opponent leaves the book as humans of that rating do (Maia), and the coach asks what the odd move allowed. |
 | **Vision** | Training for the board in your head: find and name squares against the clock, their colours, knight routes, following a game by ear, seeing the end of a line, and whole blindfold games with the pieces as discs, fading, or gone. Squares you miss come back. |
-| **Review** | A report first: accuracy for each side and phase, and every sign counted. Then move by move: why each got its sign, the line that proves it, and the engine's three best lines. *Tricky* marks a move that is not the engine's choice but that most people (measured with Maia) answer wrongly. |
+| **Review** | A report first: accuracy and an estimated rating for each side, accuracy per phase, and every sign counted. The estimate comes from the moves alone: what they give away, and whether Maia finds them typical of an 1100 or a 1900. It was fitted to 332 rated games between people and is typically off by about 200 points for one game. Then move by move: why each got its sign, the line that proves it, and the engine's three best lines. *Tricky* marks a move that is not the engine's choice but that most people (measured with Maia) answer wrongly. |
 | **Endgames** | The basic checkmates against perfect defence, from exact tables made by `tools/endgames.c`: queen, rook, two bishops, bishop and knight, and why two knights cannot force it. |
 | **Analysis** | A free board for both sides or any FEN, with the three best lines and why the first is best. |
 | **Games** | Your history, results, accuracy and openings, kept in this browser. |
@@ -98,7 +98,7 @@ gets worse, which is closer to a human beginner than a strong engine with less t
   them with the engine's own rules and rejects anything illegal.
   `POST /api/coach/look` (question, hints, threat, attack meter), `POST /api/coach/review` (judge one
   move), `POST /api/coach/words` (the same two, worded from Stockfish's results),
-  `POST /api/maia/move`, `POST /api/zero/move`, `GET /api/bots`, `GET /api/openings`, `GET /api/zero`,
+  `POST /api/maia/move`, `POST /api/maia/replies`, `POST /api/maia/style`, `POST /api/zero/move`, `GET /api/bots`, `GET /api/openings`, `GET /api/zero`,
   `POST /api/train/next`, `GET /api/train/tal`,
   `GET /api/zero/training` and `POST .../start`, `.../stop` (from the same computer only).
   Also `GET /api/health` and `GET /api/metrics` (Prometheus: searches, search time, busy turn-aways).

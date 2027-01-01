@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { START_FEN } from './game'
-import { hops, isLight, journey, mark, nextSquare, pieces, question, route, spoken, SQUARES, typed, weak, whyColour } from './vision'
+import { hops, isLight, journey, mark, nextSquare, pieces, question, route, SQUARES, typed, weak, whyColour } from './vision'
 
 test('colours, and the rule that explains them', () => {
   expect(['a1', 'h8', 'd4', 'f6'].map(isLight)).toEqual([false, false, false, false])
@@ -26,7 +26,6 @@ test('questions are about what really stands there', () => {
     if (q.kind === 'where') expect(now[q.square]).toBe(q.piece); else expect(now[q.square] || null).toBe(q.piece)
   }
 })
-test('moves are read out and typed the way people do', () => {
-  expect(spoken('Nbxd7+')).toBe('knight B takes D 7, check'); expect(spoken('O-O')).toBe('castles king side'); expect(spoken('exd8=Q#')).toBe('E takes D 8 promotes to queen, checkmate'); expect(spoken('e4')).toBe('E 4')
+test('moves are typed the way people do', () => {
   expect(typed('nf3')).toEqual(['nf3', 'Nf3']); expect(typed('0-0')).toEqual(['O-O']); expect(typed('ooo')).toEqual(['O-O-O']); expect(typed('bxc3')).toEqual(['bxc3', 'Bxc3']); expect(typed('e8q')).toEqual(['e8=Q']); expect(typed('Nb5')).toEqual(['Nb5'])
 })

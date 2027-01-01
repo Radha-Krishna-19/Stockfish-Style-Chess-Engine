@@ -17,7 +17,7 @@ import { Count } from './Play'
 import { useWheel } from '../lib/wheel'
 
 /** given: {moves, reviews}. Reviews already made during the game are reused. */
-export default function Review({ given, onBack }) {
+export default function Review({ given, onBack, onAnalyse }) {
   const [game, setGame] = useState(given)
   const [pgn, setPgn] = useState('')
   const [error, setError] = useState('')
@@ -26,7 +26,7 @@ export default function Review({ given, onBack }) {
     setError(''); setLoading(true)
     try { const r = await sanToUci(sansFromPgn(pgn)); if (!r.moves.length) throw new Error('There are no moves in that text.'); setGame({ moves: r.moves, reviews: {} }) } catch (e) { setError(e.message) } finally { setLoading(false) }
   }
-  if (game?.moves?.length) return <Reviewed key={game.moves.join('')} game={game} onClose={() => { setGame(null); setPgn('') }} />
+  if (game?.moves?.length) return <Reviewed key={game.moves.join('')} game={game} onAnalyse={onAnalyse} onClose={() => { setGame(null); setPgn('') }} />
   return (
     <section className="stage">
       <span className="evalbar-gap" />
@@ -66,12 +66,12 @@ function useTry(moves, line) {
   return { sans, error, row: all ? rows[all.slice(0, at).join(' ')] : null }
 }
 
-function Reviewed({ game, onClose }) {
+function Reviewed({ game, onClose, onAnalyse }) {
   const { moves } = game
   const [rows, setRows] = useState(() => moves.map((_, i) => (game.reviews?.[i]?.v === VERSION ? game.reviews[i] : undefined)))
   const [pos, setPos] = useState(null)
-  const [started, setStarted] = useState(false)  // the report comes first, over the final position
-  const [ply, setPly] = useState(moves.length)
+  const [started, setStarted] = useState(game.at !== undefined)  // the report comes first, over the final position
+  const [ply, setPly] = useState(game.at ?? moves.length)
   const [flip, setFlip] = useState(game.human === 'black')
   const [error, setError] = useState('')
   const [again, setAgain] = useState(0)
@@ -157,7 +157,7 @@ function Reviewed({ game, onClose }) {
   const follow = (pv, n) => setLine(line ? { from: line.from, moves: [...line.moves.slice(0, line.at), ...pv], at: line.at + n } : { from: ply, moves: pv, at: n })
   const show = (k, at) => setLine({ k, at, from: ply - told.lines[k].back, moves: told.lines[k].moves.map((m) => m.uci) })
   const shownSan = guide ? told?.lines[line.k]?.moves[line.at - 1]?.san : line ? null : pos?.san[ply - 1]
-  const quiet = useRef(true)
+  const quiet = useRef(true), analyse = () => onAnalyse({ ...game, reviews: Object.fromEntries(rows.map((r, i) => [i, r]).filter(([, r]) => r)), at: ply }, line ? [...moves.slice(0, line.from), ...line.moves] : moves, cur.length, flip)
   useEffect(() => { if (quiet.current) { quiet.current = !pos; return } if (shownSan) soundFor(shownSan, shownSan.includes('#')) }, [curKey, shownSan, pos])
 
   const ready = rows.filter(Boolean).length
@@ -199,7 +199,7 @@ function Reviewed({ game, onClose }) {
           </div>
         </div>
         {!started ? (
-          <aside className="side side-report"><Report rows={rows} fens={pos?.fens} names={names} result={won} ready={ready} total={total} graph={graph} onPick={jump} onStart={begin} />
+          <aside className="side side-report"><Report helped={game.helped ? game.human : null} moves={moves} engine={game.human && !/^Maia /.test(game.bot || '') ? (game.human === 'white' ? 'black' : 'white') : null} rows={rows} fens={pos?.fens} names={names} result={won} ready={ready} total={total} graph={graph} onPick={jump} onStart={begin} />
             <div className="tools"><button onClick={onClose}><Icon name="plus" size={20} /><span>Another</span></button><button onClick={() => setFlip(!flip)}><Icon name="flip" size={20} /><span>Flip</span></button><button onClick={download} disabled={!pos}><Icon name="save" size={20} /><span>PGN</span></button></div></aside>
         ) : (
         <aside className="side">
@@ -216,7 +216,7 @@ function Reviewed({ game, onClose }) {
           <div className="why-slot">{!row ? null : exploring ? <div className="say explain"><h2><span className="tag" style={{ '--sign': LABEL[row.label].color }}><Sign label={row.label} /></span>{row.san}<span>{LABEL[row.label].name}</span></h2><p>{row.text}</p></div>
             : <Explain key={ply} row={row} why={told?.points ? told : null} failed={told?.failed} ply={ply} shown={guide ? { k: line.k, at: line.at } : null} onShow={show} />}</div>
           <Moves sans={pos?.san || []} reviews={rows} ply={line ? -1 : ply} onPick={goTo} branch={exploring ? { from: line.from, sans: mine.sans.slice(0, line.moves.length), at: line.at, onPick: (at) => setLine({ ...line, at }) } : null} />
-          <div className="tools"><button onClick={() => glide(() => { setLine(null); setPly(total); setStarted(false) }, -1)}><Icon name="list" size={20} /><span>Report</span></button><button onClick={() => setFlip(!flip)}><Icon name="flip" size={20} /><span>Flip</span></button><button onClick={download} disabled={!pos}><Icon name="save" size={20} /><span>PGN</span></button></div>
+          <div className="tools"><button onClick={() => glide(() => { setLine(null); setPly(total); setStarted(false) }, -1)}><Icon name="list" size={20} /><span>Report</span></button><button onClick={() => setFlip(!flip)}><Icon name="flip" size={20} /><span>Flip</span></button><button onClick={analyse}><Icon name="scope" size={20} /><span>Analyse</span></button><button onClick={download} disabled={!pos}><Icon name="save" size={20} /><span>PGN</span></button></div>
         </aside>)}
       </section>
   )

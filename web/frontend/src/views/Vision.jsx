@@ -11,7 +11,6 @@ import { sound } from '../lib/sound'
 import { useStored } from '../lib/store'
 import { RATE, rate } from '../lib/tal'
 import { FILES, hearing, hops, isLight, journey, mark, NAMES, nextSquare, pieces, question, route, weak, whyColour } from '../lib/vision'
-import { hasVoice, hush, say, sayMove, setVoice, voiceOn } from '../lib/voice'
 import { pieceSrc } from '../lib/theme'
 import { Sides } from './Setup'
 
@@ -22,7 +21,7 @@ const DRILLS = [
   ['name', 'Name the square', 'One lights up. Which is it?'],
   ['colour', 'Light or dark?', 'No board to help you.'],
   ['path', 'Piece paths', 'Walk a knight across in your head.'],
-  ['hear', 'Follow the game', 'Listen to the moves, then say what stands where.'],
+  ['hear', 'Follow the game', 'Read the moves, then say what stands where.'],
   ['ahead', 'See ahead', 'The pieces stay put. Find the move at the end of the line.'],
   ['blind', 'Blindfold game', 'A whole game, with the pieces fading away.'],
 ]
@@ -32,7 +31,6 @@ export default function Vision({ onStart }) {
   const [data, setData] = useStored('vision', FIRST)
   const [drill, setDrill] = useState(null)
   const open = (d) => glide(() => setDrill(d), d ? 1 : -1)
-  useEffect(() => hush, [])
   const save = useCallback((f) => setData((d) => ({ ...FIRST, ...d, ...f({ ...FIRST, ...d }) })), [setData])
   const common = { data, save, onBack: () => open(null), title: DRILLS.find(([k]) => k === drill)?.[1] }
   if (drill === 'find' || drill === 'name' || drill === 'colour') return <Sprint key={drill} kind={drill} {...common} />
@@ -61,10 +59,7 @@ function Menu({ data, onOpen }) {
   )
 }
 
-const Head = ({ title, onBack, voice = false }) => {
-  const [on, setOn] = useState(voiceOn())
-  return <div className="panel-title"><button className="icon-btn" aria-label="Back to Vision" onClick={onBack}><Icon name="prev" /></button><h1>{title}</h1>{voice && hasVoice && <button className="icon-btn voice" aria-label={on ? 'Voice on' : 'Voice off'} aria-pressed={on} onClick={() => { setVoice(!on); setOn(!on) }}><Icon name={on ? 'sound' : 'mute'} size={20} /></button>}</div>
-}
+const Head = ({ title, onBack }) => <div className="panel-title"><button className="icon-btn" aria-label="Back to Vision" onClick={onBack}><Icon name="prev" /></button><h1>{title}</h1></div>
 const Frame = ({ board, children, foot, ...head }) => (
   <section className="stage"><span className="evalbar-gap" /><div className="board-col">{board}</div>
     <aside className="side setup"><Head {...head} /><div className="solve vision">{children}</div><div className="solve-foot">{foot}</div></aside></section>
@@ -79,8 +74,7 @@ function Sprint({ kind, data, save, onBack, title }) {
   const [half, setHalf] = useState('')                 // the letter typed so far
   const [end, setEnd] = useState(null)
   const seen = useRef(data.seen), lock = useRef(false)
-  const speak = (s) => kind !== 'name' && say(`${s[0].toUpperCase()} ${s[1]}`)
-  const start = () => { const ask = nextSquare(seen.current); lock.current = false; setEnd(null); setFlash(null); setHalf(''); setLeft(SPRINT); setRun({ ask, n: 0, bad: [], ends: Date.now() + SPRINT * 1000 }); speak(ask) }
+  const start = () => { const ask = nextSquare(seen.current); lock.current = false; setEnd(null); setFlash(null); setHalf(''); setLeft(SPRINT); setRun({ ask, n: 0, bad: [], ends: Date.now() + SPRINT * 1000 }) }
   const facing = side === 'random' ? 'white' : side
   useEffect(() => {
     if (!run) return undefined
@@ -88,7 +82,7 @@ function Sprint({ kind, data, save, onBack, title }) {
       const t = Math.max(0, (run.ends - Date.now()) / 1000)
       setLeft(t)
       if (t > 0) return
-      clearInterval(id); sound('end'); hush()
+      clearInterval(id); sound('end')
       const best = data.best[kind] || 0
       setEnd({ n: run.n, bad: run.bad, record: run.n > best })
       save((d) => ({ best: { ...d.best, [kind]: Math.max(run.n, best) }, seen: seen.current }))
@@ -106,7 +100,6 @@ function Sprint({ kind, data, save, onBack, title }) {
     const ask = nextSquare(seen.current, run.ask)
     setFlash(null); setHalf(''); lock.current = false
     setRun((r) => r && { ...r, ask, n: r.n + (ok ? 1 : 0), bad: ok ? r.bad : [...r.bad, r.ask] })
-    speak(ask)
   }
   const press = (c) => {
     if (!run || lock.current) return
@@ -130,7 +123,7 @@ function Sprint({ kind, data, save, onBack, title }) {
     ? <div className="board-wrap"><div className={`colour-card ${flash ? (isLight(run?.ask || 'a1') ? 'is-light' : 'is-dark') : ''}`}><b key={run?.ask}>{run ? run.ask : '?'}</b>{flash && !flash.ok && <p>{whyColour(flash.right)}</p>}</div></div>
     : <Grid orientation={facing} marks={marks} onPick={run && kind === 'find' ? (s) => answer(s === run.ask, s) : undefined} />
   return (
-    <Frame title={title} onBack={onBack} voice={kind !== 'name'} board={board} foot={run ? <div className="time-bar" role="timer" aria-label={`${Math.ceil(left)} seconds left`}><i style={{ transform: `scaleX(${left / SPRINT})` }} /></div> : <button className="go big" onClick={start} autoFocus>{end ? 'Again' : 'Start'}</button>}>
+    <Frame title={title} onBack={onBack} board={board} foot={run ? <div className="time-bar" role="timer" aria-label={`${Math.ceil(left)} seconds left`}><i style={{ transform: `scaleX(${left / SPRINT})` }} /></div> : <button className="go big" onClick={start} autoFocus>{end ? 'Again' : 'Start'}</button>}>
       {run ? (
         <>
           <div className="score"><div><b>{run.n}</b><span>Right</span></div><div><b>{Math.ceil(left)}</b><span>Seconds</span></div></div>
@@ -191,7 +184,7 @@ function Hear({ data, save, onBack, title }) {
   const [given, setGiven] = useState(null)
   const [error, setError] = useState('')
   const alive = useRef(true), turn = useRef(0)
-  useEffect(() => { alive.current = true; return () => { alive.current = false; hush() } }, [])
+  useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   const listen = async (again) => {
     const me = ++turn.current, on = () => alive.current && turn.current === me
     setError(''); setGiven(null)
@@ -205,21 +198,21 @@ function Hear({ data, save, onBack, title }) {
       if (!on()) return
       setJob(j); setState('listen'); setAt(0)
       await sleep(500)
-      for (let i = 0; i < j.sans.length; i++) { if (!on()) return; setAt(i + 1); sayMove(j.sans[i]); await sleep(voiceOn() ? 1900 : 1500) }
+      for (let i = 0; i < j.sans.length; i++) { if (!on()) return; setAt(i + 1); await sleep(1500) }
       if (!on()) return
-      setState('ask'); say(j.q.ask)
+      setState('ask')
     } catch (e) { if (on()) setError(e.message) }
   }
-  const answer = (ok, g) => { if (state !== 'ask') return; hush(); sound(ok ? 'move' : 'capture'); setGiven(g); setState(ok ? 'right' : 'wrong'); save((d) => ({ level: { ...d.level, hear: Math.max(0, (d.level.hear || 0) + (ok ? 1 : -1)) } })) }
+  const answer = (ok, g) => { if (state !== 'ask') return; sound(ok ? 'move' : 'capture'); setGiven(g); setState(ok ? 'right' : 'wrong'); save((d) => ({ level: { ...d.level, hear: Math.max(0, (d.level.hear || 0) + (ok ? 1 : -1)) } })) }
   const over = state === 'right' || state === 'wrong', q = job?.q
   const show = over ? pieces(job.fens.at(-1)) : job?.empty ? {} : pieces(START_FEN)
   const marks = over ? { [q.square]: 'right', ...(state === 'wrong' && q.kind === 'where' ? { [given]: 'wrong' } : {}) } : state === 'ask' && q.kind === 'what' ? { [q.square]: 'lit' } : {}
   const label = (p) => (p ? `${p === p.toUpperCase() ? 'White' : 'Black'} ${NAMES[p.toLowerCase()]}` : 'Nothing')
   return (
-    <Frame title={title} onBack={onBack} voice board={<Grid coords pieces={show} marks={marks} onPick={state === 'ask' && q.kind === 'where' ? (s) => answer(s === q.square, s) : undefined} />}
-      foot={state === 'ready' || over ? <button className="go big" onClick={() => listen(false)} autoFocus>{over ? 'Next' : 'Start'}</button> : <div className="tools"><button onClick={() => listen(true)}><Icon name="undo" size={20} /><span>Hear it again</span></button></div>}>
+    <Frame title={title} onBack={onBack} board={<Grid coords pieces={show} marks={marks} onPick={state === 'ask' && q.kind === 'where' ? (s) => answer(s === q.square, s) : undefined} />}
+      foot={state === 'ready' || over ? <button className="go big" onClick={() => listen(false)} autoFocus>{over ? 'Next' : 'Start'}</button> : <div className="tools"><button onClick={() => listen(true)}><Icon name="undo" size={20} /><span>Show it again</span></button></div>}>
       {error && <p className="error">{error}</p>}
-      {state === 'ready' && <><p>You hear the first moves of one of Tal’s games. The board stays as it is, so move the pieces in your head.</p><p>Say each move quietly to yourself and picture the piece landing. Then comes one question.</p></>}
+      {state === 'ready' && <><p>You see the first moves of one of Tal’s games. The board stays as it is, so move the pieces in your head.</p><p>Say each move quietly to yourself and picture the piece landing. Then comes one question.</p></>}
       {state === 'listen' && <><p className="ask small" key={at}>{at ? `${Math.ceil(at / 2)}${at % 2 ? '.' : '…'} ${job.sans[at - 1]}` : '…'}</p><div className="dots-row" aria-hidden="true">{job.sans.map((_, i) => <i key={i} className={i < at ? 'on' : ''} />)}</div></>}
       {(state === 'ask' || over) && <p className="task">{q.ask}</p>}
       {state === 'ask' && q.kind === 'what' && <div className="choices">{[...'KQRBNPkqrbnp'].map((p) => <button key={p} aria-label={label(p)} onClick={() => answer(p === q.piece, p)}><img src={pieceSrc((p === p.toUpperCase() ? 'w' : 'b') + p.toUpperCase())} alt="" /></button>)}<button className="none" onClick={() => answer(!q.piece, null)}>Nothing</button></div>}
@@ -289,7 +282,7 @@ function Blind({ onBack, title, onStart }) {
   const [s, setS] = useStored('blind', { stage: 'discs', elo: 600, human: 'white' })
   const set = (x) => setS({ ...s, ...x }), stage = STAGES.find(([k]) => k === s.stage)
   return (
-    <Frame title={title} onBack={onBack} voice board={<div className={`blind-show ${s.stage}`} style={{ '--seen': LOOKS[s.stage] }}><Grid coords orientation={s.human === 'black' ? 'black' : 'white'} pieces={pieces(START_FEN)} /></div>}
+    <Frame title={title} onBack={onBack} board={<div className={`blind-show ${s.stage}`} style={{ '--seen': LOOKS[s.stage] }}><Grid coords orientation={s.human === 'black' ? 'black' : 'white'} pieces={pieces(START_FEN)} /></div>}
       foot={<button className="go big" onClick={() => { newGame({ bot: `elo-${s.elo}`, human: s.human, mode: 'play', talk: false, blind: s.stage }); onStart() }}>Play</button>}>
       <div className="tabs three" role="group" aria-label="What you see">{STAGES.map(([k, l]) => <button key={k} aria-pressed={s.stage === k} onClick={() => set({ stage: k })}>{l}</button>)}</div>
       <p>{stage[2]}</p>

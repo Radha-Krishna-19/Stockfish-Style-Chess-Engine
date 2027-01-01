@@ -104,3 +104,26 @@ def test_words_see_mate_and_reject_nonsense():
     assert r["label"] == "best" and "checkmate" in r["text"]
     bad = {"moves": [], "look": True, "now": thought((0, "e2e5"))}
     assert client.post("/api/coach/words", json=bad).status_code == 400
+
+
+def test_replies_after_each_try():
+    from fastapi.testclient import TestClient
+    from web.server import app
+    c = TestClient(app)
+    r = c.post("/api/maia/replies", json={"moves": ["e2e4", "e7e5"], "rating": 1300, "tries": [[], ["g1f3"], ["f1c4", "b8c6", "d1h5"]]}).json()["replies"]
+    assert len(r) == 3 and all(r)
+    assert all(a[2] >= b[2] for x in r for a, b in zip(x, x[1:])) and sum(x[2] for x in r[0]) <= 1.001
+    assert "Nc6" in [x[1] for x in r[1]]
+    assert c.post("/api/maia/replies", json={"moves": ["f2f3", "e7e5", "g2g4"], "tries": [["d8h4"]]}).json()["replies"] == [[]]
+    assert c.post("/api/maia/replies", json={"moves": [], "rating": 1300, "tries": [["e2e5"]]}).status_code == 400
+
+
+def test_style_tells_weak_moves_from_strong_ones():
+    from fastapi.testclient import TestClient
+    from web.server import app
+    c = TestClient(app)
+    good = "e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f8e7 f1e1 b7b5 a4b3 d7d6 c2c3 e8g8".split()
+    weak = "e2e4 e7e5 d1h5 g7g6 h5e5 d8e7 e5h8 g8f6".split()
+    a, b = (c.post("/api/maia/style", json={"moves": m}).json() for m in (good, weak))
+    assert a["white"] > 0 > b["white"]
+    assert c.post("/api/maia/style", json={"moves": []}).json() == {"white": None, "black": None}

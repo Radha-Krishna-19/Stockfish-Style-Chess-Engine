@@ -1,6 +1,6 @@
 // Arrows on the board: one flat shape each, starting beside the piece and ending on the target
 // square. A knight's arrow turns the corner the way the knight does.
-const COLOUR = { best: '#3d8fd1', next: '#8d9aa5', threat: '#d6493c', yours: '#f0a52b' }
+const COLOUR = { best: '#3d8fd1', next: '#8d9aa5', threat: '#d6493c', yours: '#f0a52b', trap: '#c4553a' }
 const W = 0.1, HEAD = 0.24, LONG = 0.36, GAP = 0.36          // half width, half head width, head length, start; in squares
 
 const at = (s, black) => { const f = s.charCodeAt(0) - 97, r = Number(s[1]) - 1; return black ? [7.5 - f, r + 0.5] : [f + 0.5, 7.5 - r] }

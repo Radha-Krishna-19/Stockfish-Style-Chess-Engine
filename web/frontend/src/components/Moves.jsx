@@ -7,11 +7,18 @@ export default function Moves({ sans, reviews = [], ply, onPick, branch, empty =
   const box = useRef(null)
   // the list stays where it is; it moves only when the current move is out of sight, and only just enough
   useEffect(() => {
-    const b = box.current, el = b?.querySelector('.cur')
-    if (!el) { if (b && ply === 0) b.scrollTop = 0; return }
-    const top = el.offsetTop, end = top + el.offsetHeight
-    if (top < b.scrollTop) b.scrollTop = top - 2
-    else if (end > b.scrollTop + b.clientHeight) b.scrollTop = end - b.clientHeight + 2
+    const b = box.current
+    if (!b) return undefined
+    const keep = () => {
+      const el = b.querySelector('.cur')
+      if (!el) { if (ply === 0) b.scrollTop = 0; return }
+      const top = el.offsetTop, end = top + el.offsetHeight
+      if (top < b.scrollTop) b.scrollTop = top - 2
+      else if (end > b.scrollTop + b.clientHeight) b.scrollTop = end - b.clientHeight + 2
+    }
+    keep()
+    const ro = new ResizeObserver(keep); ro.observe(b)           // the list shrinks when something above it grows
+    return () => ro.disconnect()
   }, [ply, sans.length, branch?.at, branch?.from, branch?.sans.length])
   const lastRow = sans.length ? sans.length - 1 - ((sans.length - 1) % 2) : 0
   const tried = (i) => branch && Math.min(branch.from - (branch.from % 2), lastRow) === i && (

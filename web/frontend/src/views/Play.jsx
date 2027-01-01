@@ -8,7 +8,7 @@ import TypeMove from '../components/TypeMove'
 import Player, { YOU } from '../components/Player'
 import { COST, next as nextPremove } from '../lib/premove'
 import { positionOf } from '../lib/api'
-import { judge, scoutBest, study, wake } from '../lib/coach'
+import { judge, scoutBest, study, trapFor, wake } from '../lib/coach'
 import { applyUci, captured, formatScore, resultText, START_FEN } from '../lib/game'
 import { glide, useCount } from '../lib/motion'
 import { CLOCKS, rematch } from '../lib/newgame'
@@ -17,10 +17,10 @@ import { accuracyOf, isBad, isNotable } from '../lib/review'
 import { sound, soundFor } from '../lib/sound'
 import { coverage, metAt, read, saveGame, saveMet, saveMistake, useStored, write } from '../lib/store'
 import { moment, rude, rudest, SHOWS, speak, talks } from '../lib/taunt'
+import { trapWords } from '../lib/people'
 import { fileTal, sacrificesOf } from '../lib/tal'
 import Setup from './Setup'
 import { useLines } from '../lib/lines'
-import { sayMove } from '../lib/voice'
 import { useWheel } from '../lib/wheel'
 
 
@@ -28,15 +28,15 @@ const other = (side) => (side === 'white' ? 'black' : 'white')
 const NONE = []
 const sleep = (ms) => new Promise((ok) => { setTimeout(ok, ms) })
 
-export default function Play({ onReview, onLeave }) {
+export default function Play({ onReview, onLeave, onAnalyse }) {
   const [game, setGame] = useStored('game', null)
   useEffect(() => { wake() }, [])
   if (!game) return <Setup />
   const leave = () => { if (game.mode !== 'tal' && game.mode !== 'lesson') { glide(() => setGame(null), -1); return } setGame(null); if (game.mode === 'tal') onLeave('tal'); else if (game.mode === 'lesson') onLeave('openings') }
-  return <Game key={game.id} g={game} setGame={setGame} bot={find(game.bot)} onReview={onReview} onNew={leave} onAgain={() => rematch(game)} />
+  return <Game key={game.id} g={game} setGame={setGame} bot={find(game.bot)} onReview={onReview} onAnalyse={onAnalyse} onNew={leave} onAgain={() => rematch(game)} />
 }
 
-function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
+function Game({ g, setGame, bot, onReview, onAnalyse, onNew, onAgain }) {
   const [pos, setPos] = useState(null)
   const [thinking, setThinking] = useState(false)
   const [look, setLook] = useState(null)
@@ -194,7 +194,7 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
   const settled = Boolean(g.reviews[n - 1]) || Boolean(g.ended) || Boolean(error)
   useEffect(() => {
     if (!over || !fresh || g.saved || n < 2 || !settled) return
-    saveGame({ id: g.id, date: Date.now(), bot: title, human, moves: g.moves, sans: pos.san, reviews: g.reviews, outcome, how: g.ended ? g.ended.text : resultText(pos.result, pos.winner), accuracy, opening: pos.opening, tag })
+    saveGame({ id: g.id, date: Date.now(), bot: title, human, moves: g.moves, sans: pos.san, reviews: g.reviews, outcome, how: g.ended ? g.ended.text : resultText(pos.result, pos.winner), accuracy, opening: pos.opening, tag, helped: Boolean(g.helped) })
     if (tal) fileTal(g, outcome)
     patch(() => ({ saved: true }))
   }, [over, fresh, g, n, settled, title, human, pos, outcome, accuracy, tag, tal, patch])
@@ -233,6 +233,19 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
     return () => ctl.abort()
   }, [canHint, n])
 
+  // the other kind of hint: a move that people of this rating often answer wrongly
+  const [trap, setTrap] = useState(null)             // {key, found}, found is null when there is nothing worth trying
+  const wantTrap = trap?.key === n && canHint, people = peerRating(bot)
+  useEffect(() => {
+    if (!wantTrap) return undefined
+    const ctl = new AbortController()
+    trapFor({ moves: gRef.current.moves, rating: people }, ctl.signal).then(async (found) => {
+      const sans = found ? (await positionOf({ moves: [...gRef.current.moves, found.uci, ...(found.after || [])] }, ctl.signal)).san.slice(n) : null
+      if (!ctl.signal.aborted) setTrap({ key: n, done: true, found: found && { ...found, sans } })
+    }).catch(() => { if (!ctl.signal.aborted) setTrap({ key: n, done: true, found: null }) })
+    return () => ctl.abort()
+  }, [wantTrap, n, people])
+
   // ------------------------------------------------------------------- drawing
   const live = view === null
   const known = Math.min(n, pos?.san.length ?? 0)
@@ -257,6 +270,7 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
   const myTurn = fresh && live && pos.turn === human && !over && !warn
   const hinted = step > 1 && myTurn ? look?.lesson?.next?.[0]?.uci || (scouted?.key === n ? scouted.uci : null) : null
   if (hinted) arrows.push(arrow(hinted, 'best'))
+  if (wantTrap && trap.found) arrows.push(arrow(trap.found.uci, 'trap'))
   if (draw?.move) arrows.push(arrow(draw.move, 'best'))
   const marks = useMemo(() => (draw?.square ? { [draw.square]: true } : undefined), [draw?.square])
   const faced = g.opening && n ? metAt(g.opening, pos?.fens[n - 1] || START_FEN) : {}
@@ -266,8 +280,9 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
   const lost = captured(fen)
   const tip = myTurn ? guide(look, { foe, youLeft: rows.some((r) => r?.off_line) }) : null
 
+  const helped = () => { if (!g.helped) patch(() => ({ helped: true })) }          // such a game says little about your own strength
   // one press shows the move; the arrow follows if a deeper look finds a better one
-  const hint = () => { if (canHint) { if (step < 2) tell('hint'); setStep(2) } }
+  const hint = () => { if (canHint) { if (step < 2) tell('hint'); setStep(2); helped() } }
   // against real people the book ends early: say so, and make a question of it
   const odd = (i) => lesson && g.people && live && !warn && rows[i] && rows[i].label !== 'book' ? rows[i] : null
   const slip = (i) => (BAD.includes(odd(i)?.label) ? odd(i) : null)
@@ -289,12 +304,12 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
   if (best?.[0]) level.current = best[0].cp             // the bar waits at the last value while the next one is worked out
   else if (ended && pos.result) level.current = pos.winner ? (pos.winner === 'white' ? 100000 : -100000) : 0
   const heardSan = pos?.san[n - 1]
-  useEffect(() => { if (g.blind && fresh && heardSan && !yours(n - 1)) sayMove(heardSan) }, [fresh, n, heardSan])       // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!peek) return undefined; const off = () => setPeek(false); addEventListener('pointerup', off); addEventListener('blur', off); return () => { removeEventListener('pointerup', off); removeEventListener('blur', off) } }, [peek])
+  const lure = wantTrap ? <Trap {...trap} rating={people} /> : null
   const say = error ? <p className="error">{error} <button className="text" onClick={() => setResume((r) => r + 1)}>Try again</button></p>
     : g.blind && !over && live ? <p>{n ? <>{yours(n - 1) ? 'You' : foe} played <b>{heardSan && fresh ? heardSan : '…'}</b>.</> : 'The pieces are set up as always.'} {myTurn && 'Your move.'}</p>
     : warn && live ? <div className="off-line" role="alert"><p><b>{warn.san}</b> leaves the {short(g.opening)}. The line goes <b>{warn.off_line.map((x) => x.san).join(' or ')}</b>.</p><div className="row"><button className="go" onClick={back} autoFocus>Try again</button><button onClick={playOn}>Play on</button></div></div>
-      : whisper ? <p className="whisper"><Icon name="flame" size={20} />Look at their king.</p>
+      : lure ? lure : whisper ? <p className="whisper"><Icon name="flame" size={20} />Look at their king.</p>
         : held ? off : lesson && live && tip?.lesson ? <><p><b>{step > 1 ? `${tip.lesson.next[0].san}.` : 'Your move.'}</b> {step > 1 ? tip.lesson.note || tip.lesson.next[0].text : 'What does theory play here?'}</p>{others.length > 0 && !step && <Others list={others} foe={foe} />}</>
           : off ? off : lesson && live && myTurn && tip?.plan && step === 0 && !row?.off_line && rows[lastYours]?.label === 'book' ? <p>That was all the theory. Play on.</p>
             : coached && readRow ? <Comment row={readRow} onShow={isNotable(readRow.label) && readRow.best !== readRow.uci && !tal ? () => { setView(lastYours); setDraw({ move: readRow.best }) } : null} /> : null
@@ -318,7 +333,7 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
               <div className="finish-body">
                 <p className="finish-score">{tag === '1/2-1/2' ? '½ – ½' : tag.replace('-', ' – ')}</p>
                 {sacs ? <TalLine s={sacs} /> : accuracy !== null && <p className="muted"><Count to={accuracy} />% accuracy</p>}
-                <button className="go big" disabled={n < 2} onClick={() => onReview({ moves: g.moves, reviews: g.reviews, human, bot: title, tag })}>Game review</button>
+                <button className="go big" disabled={n < 2} onClick={() => onReview({ moves: g.moves, reviews: g.reviews, human, bot: title, tag, helped: g.helped })}>Game review</button>
                 <div className="finish-row"><button onClick={onAgain}>{lesson ? 'Again' : 'Rematch'}</button><button onClick={onNew}>New game</button></div>
               </div>
             </div>
@@ -343,13 +358,15 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
           <button onClick={() => go(n)} disabled={live} aria-label="Latest move"><Icon name="last" size={20} /></button>
         </div>
         {asking ? <div className="tools confirm"><span>Resign?</span><button className="danger" onClick={resign}>Yes</button><button onClick={() => setAsking(false)}>No</button></div>
-          : ended ? <div className="tools confirm"><button className="go" onClick={() => onReview({ moves: g.moves, reviews: g.reviews, human, bot: title, tag })}>Review</button><button onClick={onAgain}>{lesson ? 'Again' : 'Rematch'}</button><button onClick={onNew}>New</button></div>
+          : ended ? <div className="tools confirm"><button className="go" onClick={() => onReview({ moves: g.moves, reviews: g.reviews, human, bot: title, tag, helped: g.helped })}>Review</button><button onClick={onAgain}>{lesson ? 'Again' : 'Rematch'}</button><button onClick={onNew}>New</button></div>
             : (
               <div className="tools">
                 <button onClick={() => (n < 2 + (g.start?.length || 0) ? onNew() : setAsking(true))}><Icon name="flag" size={20} /><span>{n < 2 + (g.start?.length || 0) ? 'Leave' : 'Resign'}</span></button>
                 <button onClick={() => setFlip((f) => !f)}><Icon name="flip" size={20} /><span>Flip</span></button>
                 <button onClick={back} disabled={n <= (g.start?.length || 0) + (human === 'black' ? 1 : 0)}><Icon name="undo" size={20} /><span>Undo</span></button>
-                <button onClick={hint} disabled={!canHint || step > 1}><Icon name="hint" size={20} /><span>Hint</span></button>
+                <button onClick={() => { setTrap(null); hint() }} disabled={!canHint || (step > 1 && !trap)} aria-label="Engine hint" title="The best move"><Icon name="hint" size={20} /><span>Engine</span></button>
+                <button onClick={() => { setStep(0); setTrap({ key: n }); tell('hint'); helped() }} disabled={!canHint || wantTrap} aria-label="Tactical hint" title="The move people get wrong"><Icon name="flame" size={20} /><span>Tactical</span></button>
+                {!g.blind && <button onClick={() => onAnalyse('play', g.moves, ply, orientation === 'black')}><Icon name="scope" size={20} /><span>Analyse</span></button>}
               </div>
             )}
       </aside>
@@ -357,6 +374,14 @@ function Game({ g, setGame, bot, onReview, onNew, onAgain }) {
   )
 }
 
+/** The answer to the Trap button. */
+function Trap({ done, found, rating }) {
+  if (!done) return <p>Looking for a move they get wrong <span className="dots"><i /><i /><i /></span></p>
+  if (!found) return <p>No tactical hint here.</p>
+  const w = trapWords(found), [move, reply, next] = found.sans
+  if (!w) return <p><b>{move}</b>, the same as the engine. There is no trap worth trying here.</p>
+  return <div className="trap"><p><b>{move}</b>{found.after && <> {reply} <b>{next}</b></>}. {w.often} at {rating}{w.bad.length > 0 && <>, mostly with <b>{w.bad.join(' or ')}</b></>}.</p><p>{w.price}</p></div>
+}
 export const Count = ({ to }) => <b>{useCount(to)?.toFixed(0) ?? '–'}</b>
 function TalLine({ s }) {
   return <ul className="tal-line"><li><b>{s.found.length}</b> found</li><li><b>{s.missed.length}</b> missed</li><li><b>{s.early.length}</b> too early</li></ul>

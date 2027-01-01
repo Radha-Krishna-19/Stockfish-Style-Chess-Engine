@@ -1,8 +1,10 @@
 // The coach: Stockfish does the calculating here in the browser, the server (engine/coach.py)
 // puts it into words. If Stockfish cannot run, the server's own engine takes over, only slower.
-import { coachExplain, coachLook, coachReview, coachWords } from './api'
+import { coachExplain, coachLook, coachReview, coachWords, maiaReplies } from './api'
 import { Missing, Stockfish } from './engine'
 import { forWin } from './opponents'
+import { bestTrap, candidates, cost, weighReplies } from './people'
+import { winChance } from './review'
 
 const brain = new Stockfish()
 const cache = new Map()
@@ -88,5 +90,39 @@ export async function explainMove({ moves, here, check, over, tricky = false, ra
   if (out.row.ask) { body.replies = await answers(scout, { moves }, out.row.ask, signal); out = await coachExplain(body, signal) }
   if (out.want) out = await coachExplain({ ...body, taken: await ask({ moves: [...moves, out.want], ms: 300 }) }, signal)
   told.set(k, out)
+  return out
+}
+
+const asked = new Map()
+/** The best trap against people of a rating, or null: {uci, wrong, cost, replies, after}. `after` is the reply nearly
+ * everybody makes and your next move, when that is where they go wrong. */
+export async function trapFor({ moves, rating }, signal) {
+  const k = `${key(null, moves)}|${rating}`
+  if (asked.has(k)) return asked.get(k)
+  const root = await liner.search({ moves, nodes: 700000, lines: 10, signal }), top = root.lines[0]
+  if (!top) return null
+  const picks = candidates(root.lines.filter((l, i, all) => all.findIndex((x) => x.uci === l.uci) === i)), look = async (tries) => (await maiaReplies({ moves, rating, tries }, signal)).replies
+  const answers = await look(picks.map((l) => [l.uci]))
+  // their good answer is always searched too, or a move nobody can answer would look harmless
+  const judgeReplies = async (extra, replies, good) => {
+    const only = [...new Set([...replies.map(([u]) => u), good].filter(Boolean))]
+    return weighReplies(replies, (await liner.search({ moves: [...moves, ...extra], only, lines: only.length, nodes: 30000 * only.length, signal })).lines)
+  }
+  const tries = []
+  for (const [i, l] of picks.entries()) {
+    const mate = l.score > 90000, base = { uci: l.uci, mate, cost: cost(top.score, l.score), score: l.score }
+    if (mate || !answers[i].length) { tries.push({ ...base, value: winChance(l.score), wrong: 0, replies: answers[i].map(([uci, san, p]) => ({ uci, san, p })) }); continue }
+    let r = { ...base, ...(await judgeReplies([l.uci], answers[i], l.pv[1])) }
+    // when nearly everybody answers the same, the test comes one move later
+    const same = r.replies[0]
+    if (same?.p >= 0.7 && !same.wrong) {
+      const mine = (await liner.search({ moves: [...moves, l.uci, same.uci], nodes: 200000, signal })).lines[0]
+      const next = mine && (await look([[l.uci, same.uci, mine.uci]]))[0]
+      if (next?.length) { const deep = await judgeReplies([l.uci, same.uci, mine.uci], next, mine.pv[1]); r = { ...r, value: same.p * deep.value + (1 - same.p) * r.value, wrong: r.wrong + same.p * deep.wrong, replies: deep.replies, after: [same.uci, mine.uci] } }
+    }
+    tries.push(r)
+  }
+  const out = bestTrap(tries)
+  asked.set(k, out); if (asked.size > 60) asked.delete(asked.keys().next().value)
   return out
 }

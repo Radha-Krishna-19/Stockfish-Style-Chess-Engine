@@ -2,9 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Icon from './components/Icon'
 import Settings from './components/Settings'
 import { trainingState } from './lib/api'
+import { START_FEN } from './lib/game'
 import { glide } from './lib/motion'
 import { newGame } from './lib/newgame'
-import { useStored } from './lib/store'
+import { useStored, write } from './lib/store'
 import Analyse from './views/Analyse'
 import Engine from './views/Engine'
 import Games from './views/Games'
@@ -55,6 +56,8 @@ export default function App() {
   }, [tab])
   const go = (t) => { const way = placeOf(t) - placeOf(tab); now.current = t; location.hash = t; glide(() => { setTab(t); setVisit((v) => v + 1); scrollTo(0, 0) }, way) }
   const review = (game) => { setReviewing(game); go('review') }
+  // a position from a game or a review, opened on the analysis board; the game waits
+  const analyse = (from, moves, cursor, flip) => { write('analysis', { root: START_FEN, moves, cursor, flip, from }); go('analyse') }
   const playZero = () => { newGame({ bot: 'zero', human: 'white' }); go('play') }
 
   return (
@@ -68,13 +71,13 @@ export default function App() {
         <Settings />
       </header>
       <main key={`${tab}${visit}`} className="view">
-        {tab === 'play' && <Play onReview={review} onLeave={go} />}
+        {tab === 'play' && <Play onReview={review} onLeave={go} onAnalyse={analyse} />}
         {tab === 'puzzles' && <Puzzles />}
         {tab === 'tal' && <Tal onStart={() => go('play')} />}
         {tab === 'openings' && <Openings onStart={() => go('play')} />}
         {tab === 'vision' && <Vision onStart={() => go('play')} />}
-        {tab === 'review' && <Review given={reviewing} onBack={() => go('games')} />}
-        {tab === 'analyse' && <Analyse />}
+        {tab === 'review' && <Review given={reviewing} onBack={() => go('games')} onAnalyse={(game, ...at) => { setReviewing(game); analyse('review', ...at) }} />}
+        {tab === 'analyse' && <Analyse onBack={go} />}
         {tab === 'games' && <Games onReview={review} onPlay={() => go('play')} onPaste={() => { setReviewing(null); go('review') }} onAnalyse={() => go('analyse')} />}
         {tab === 'zero' && <Zero onPlay={playZero} />}
         {tab === 'engine' && <Engine />}

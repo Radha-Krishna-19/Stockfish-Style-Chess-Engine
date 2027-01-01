@@ -516,6 +516,48 @@ def maia_move(req: MaiaRequest):
             "doubt": round(min(1.0, doubt), 3), "options": options, "considered": considered}
 
 
+class PeopleRequest(Position):
+    rating: int = Field(default=1500, ge=1100, le=1900)
+    tries: list[list[str]] = Field(max_length=16)        # moves to add to the position; [] is the position itself
+
+
+@app.post("/api/maia/replies")
+def maia_replies(req: PeopleRequest):
+    """What people of this rating play after each try: [[uci, san, share], ...], the usual ones first."""
+    if req.rating not in maia.RATINGS:
+        raise HTTPException(400, "Unknown rating.")
+    out = []
+    for extra in req.tries:
+        if len(extra) > 4:
+            raise HTTPException(400, "Four moves ahead at most.")
+        boards = []
+        board, _, counts = _replay(Position(fen=req.fen, moves=req.moves + extra), None, boards)
+        if game_result(board, counts) is not None:
+            out.append([])
+            continue
+        legal = generate_legal_moves(board)
+        by = {m.uci(): m for m in legal}
+        p = maia.predict(req.rating, boards, req.fen == START_FEN)
+        out.append([[u, to_san(board, by[u], legal), round(v, 4)] for u, v in p.items() if v >= 0.03][:8])
+    return {"replies": out}
+
+
+@app.post("/api/maia/style")
+def maia_style(req: Position):
+    """Does each side choose moves more like a 1900 or like an 1100? {white, black}: the average of
+    log(P at 1900 / P at 1100) over its moves, or None without any choice to look at."""
+    boards = []
+    _replay(req, None, boards)
+    told = {"white": [], "black": []}
+    for i, uci in enumerate(req.moves):
+        past = boards[max(0, i - 7):i + 1]
+        low, high = (maia.predict(r, past, req.fen == START_FEN) for r in (1100, 1900))
+        if len(low) > 1:
+            u = uci.lower()
+            told[boards[i].side_to_move].append(math.log(max(1e-4, high[u]) / max(1e-4, low[u])))
+    return {side: round(sum(v) / len(v), 4) if v else None for side, v in told.items()}
+
+
 # --------------------------------------------------------------------- Zero
 _ZERO_DIR = os.path.join(ROOT, "zero", "generations")
 _zero_nets = {}

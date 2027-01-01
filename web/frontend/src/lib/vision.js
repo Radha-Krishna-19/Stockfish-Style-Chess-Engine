@@ -68,20 +68,9 @@ export function question(before, after, rnd = Math.random) {
   const [square, piece] = pickOne(moved, rnd)
   return { kind: 'what', square, piece, ask: `What stands on ${square}?` }
 }
-/** How many half-moves you hear, and whether the starting position is there to lean on. */
+/** How many half-moves are shown, and whether the starting position is there to lean on. */
 export const hearing = (level) => ({ plies: Math.min(24, 4 + level * 2), empty: level >= 5 })
 
-/** A move as it is said aloud: "Nbxd7+" is "knight b takes d 7, check". */
-export function spoken(san) {
-  const end = san.endsWith('#') ? ', checkmate' : san.endsWith('+') ? ', check' : ''
-  const s = san.replace(/[+#]$/, '')
-  if (/^O-O-O/.test(s)) return `castles queen side${end}`
-  if (/^O-O/.test(s)) return `castles king side${end}`
-  const m = /^([KQRBN]?)([a-h]?)([1-8]?)(x?)([a-h])([1-8])(?:=([QRBN]))?$/.exec(s)
-  if (!m) return san
-  const [, p, f, r, x, tf, tr, promo] = m
-  return [p ? NAMES[p.toLowerCase()] : '', f && f.toUpperCase(), r, x && 'takes', `${tf.toUpperCase()} ${tr}`, promo && `promotes to ${NAMES[promo.toLowerCase()]}`].filter(Boolean).join(' ') + end
-}
 /** What you typed, in the forms it could mean: "nf3" is Nf3, "bc4" may be a bishop or a pawn. */
 export function typed(text) {
   const t = text.trim().replace(/\s+/g, '').replace(/[.!?]+$/, '')

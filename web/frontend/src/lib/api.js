@@ -25,6 +25,8 @@ export const coachReview = ({ fen, moves, opening, movetime_ms }, signal) => pos
 export const coachWords = (body, signal) => post('/api/coach/words', body, signal)
 export const coachExplain = (body, signal) => post('/api/coach/explain', body, signal)
 export const maiaMove = (body, signal) => post('/api/maia/move', body, signal)
+export const maiaStyle = (moves, signal) => post('/api/maia/style', { moves }, signal)
+export const maiaReplies = (body, signal) => post('/api/maia/replies', body, signal)
 export const zeroMove = (body, signal) => post('/api/zero/move', body, signal)
 export const zeroInfo = () => get('/api/zero')
 export const trainingState = () => get('/api/zero/training')

@@ -1,4 +1,6 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { maiaStyle } from '../lib/api'
+import { estimate, ratingText } from '../lib/rating'
 import { accuracyOf, countLabels, LABELS, phases } from '../lib/review'
 import { Count } from '../views/Play'
 import Sign from './Sign'
@@ -6,14 +8,19 @@ import Sign from './Sign'
 const PHASES = [['opening', 'Opening'], ['middlegame', 'Middlegame'], ['endgame', 'Endgame']]
 /** The whole game at a glance, before going through it: accuracy, every sign counted, and how each phase went.
  * onPick(label, white): go to the next move of that kind. */
-export default function Report({ rows, fens, names, result, ready, total, graph, onPick, onStart }) {
+export default function Report({ moves, helped, engine, rows, fens, names, result, ready, total, graph, onPick, onStart }) {
   const white = countLabels(rows, true), black = countLabels(rows, false), part = useMemo(() => phases(rows, fens || []), [rows, fens])
   const most = Math.max(1, ...Object.values(white), ...Object.values(black)), done = ready >= total
+  // the estimate needs the whole game. An engine does not play like a person, so it gets none
+  const [style, setStyle] = useState(null)
+  useEffect(() => { const ctl = new AbortController(); maiaStyle(moves, ctl.signal).then(setStyle).catch(() => {}); return () => ctl.abort() }, [moves])
+  const played = (s) => (done && style && engine !== s ? estimate(rows, style[s], s === 'white') : null), rated = { white: played('white'), black: played('black') }
   const cell = (key, n, side) => <button disabled={!n} aria-label={`${n} ${key} by ${side}`} style={{ '--share': n / most }} onClick={() => onPick(key, side === 'white')}>{n}</button>
   return (
     <>
       <header className="report-head">{['white', 'black'].map((s) => (
         <div key={s} className={s}><span>{names[s]}</span><b><Count to={accuracyOf(rows, s === 'white')} /></b><em>{result?.[s]}</em></div>))}<p>Accuracy</p></header>
+      <div className={`played ${done && style ? '' : 'wait'}`}><b>{done ? ratingText(rated.white) : ''}</b><span title="From the moves alone, on the scale of the opponents here. One game can be off by 200 points.">Estimated rating{helped && <small>{helped === 'white' ? '← with hints' : 'with hints →'}</small>}</span><b>{done ? ratingText(rated.black) : ''}</b></div>
       {graph}
       <div className="report">
         <ul className="counts">{LABELS.filter((l) => l.key !== 'forced' || white.forced || black.forced).map((l) => (
