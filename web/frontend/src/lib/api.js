@@ -33,6 +33,7 @@ export const trainingState = () => get('/api/zero/training')
 export const startTraining = (minutes) => post('/api/zero/training/start', { minutes })
 export const stopTraining = () => post('/api/zero/training/stop', {})
 export const nextPuzzle = (set, rating, seen, more) => post('/api/train/next', { set, rating, seen, ...more })
+export const openingLesson = (name, side, signal) => post('/api/opening-lesson', { name, side }, signal)
 export const rookEndgame = (fen, signal, test = false) => post('/api/rook-endgame', { fen, test }, signal)
 export const endgamePractice = (body) => post('/api/endgame-practice', body)
 let lessons

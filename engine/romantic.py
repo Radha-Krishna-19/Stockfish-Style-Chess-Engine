@@ -10,6 +10,8 @@ name | against | moves that define it | how it goes on | pace | note
 pace "fast": only for bullet and blitz, because a calm opponent refutes it.
 Lines with the same name belong to one opening. A learner has one move in each position.
 """
+import functools
+
 WHITE = """
 Alien Gambit | Caro-Kann | e4 c6 d4 d5 Nd2 dxe4 Nxe4 Nf6 Ng5 h6 Nxf7 | Kxf7 Nf3 Bg4 Ne5+ Kg8 Bc4+ Kh7 Qd3+ | fast | A knight for a pawn, to drag the king out on move 6. Bring everyone: Nf3, Bd3, castle, Re1, Ne5. With best play Black is better, but the natural 7...Bg4 already loses.
 Alien Gambit | Caro-Kann | e4 c6 d4 d5 Nd2 dxe4 Nxe4 Nf6 Ng5 h6 Nxf7 | Kxf7 Nf3 Bf5 Ne5+ Kg8 Bc4+ e6 g4 b5 Bb3 Be4 Bxe6+ Kh7 g5 Bxh1 g6#
@@ -93,4 +95,24 @@ def rows():
         for raw in text.strip().splitlines():
             x = [p.strip() for p in raw.split(" | ")] + ["", ""]
             out.append((side, mixed, PREFIX + x[0], x[1], x[2].split(), x[3].split(), x[4], x[5]))
-    return out
+    return _with_lessons(out)
+
+
+@functools.lru_cache(maxsize=1)
+def _taught():
+    from engine import lessons
+    return lessons.practice_lines()
+
+
+def _with_lessons(out):
+    """An opening with a written lesson is practised with the lines of that lesson."""
+    done, whole = set(), []
+    for row in out:
+        side, mixed, name, against, define, _, pace, note = row
+        if name not in _taught():
+            whole.append(row)
+        elif name not in done:
+            done.add(name)
+            lines = [x[len(define):] for x in _taught()[name] if x[:len(define)] == define]
+            whole += [(side, mixed, name, against, define, more, pace if not i else "", note if not i else "") for i, more in enumerate(lines)]
+    return whole

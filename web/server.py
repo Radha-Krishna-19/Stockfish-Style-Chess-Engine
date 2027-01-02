@@ -35,7 +35,7 @@ from engine.movegen import generate_legal_moves, in_check  # noqa: E402
 from engine.notation import to_san  # noqa: E402
 from engine.rules import game_result, winner_side  # noqa: E402
 from engine.search import Search, MATE_THRESHOLD  # noqa: E402
-from engine import bots, coach, endgame_lessons, endgames, openings, rookpawn  # noqa: E402
+from engine import bots, coach, endgame_lessons, endgames, lessons, openings, rookpawn  # noqa: E402
 from engine.explain import bait_line, explain  # noqa: E402
 from engine.evaluate import CHECKMATE_SCORE  # noqa: E402
 from engine.rules import CHECKMATE  # noqa: E402
@@ -208,6 +208,20 @@ def list_bots():
 def list_openings():
     """Everything that can be learned: the featured openings, then every named variation."""
     return openings.catalogue()
+
+
+class LessonRequest(BaseModel):
+    name: str = Field(max_length=200)
+    side: str = Field(default="white", pattern="^(white|black)$")
+
+
+@app.post("/api/opening-lesson")
+def opening_lesson(req: LessonRequest):
+    """An opening as a tree of moves with the coach's words, or only its lines if nobody has written about it yet."""
+    x = lessons.lesson(req.name, req.side)
+    if x is None:
+        raise HTTPException(404, "Unknown opening.")
+    return x
 
 
 def _lesson_reply(req, board, trail):
