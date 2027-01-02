@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { aim } from '../lib/focus'
 import { START_FEN } from '../lib/game'
 import { phaseOf } from '../lib/review'
-import { read } from '../lib/store'
+import { dueNow, read } from '../lib/store'
 import { ENOUGH, honest, PARTS, SURE, weakness } from '../lib/weak'
 
 const NAME = { opening: 'Opening', middlegame: 'Middlegame', endgame: 'Endgame' }
@@ -22,7 +22,7 @@ export default function Weak({ games, onGo }) {
         <div className="weak-dots" role="img" aria-label={`${Math.min(n, ENOUGH)} of ${ENOUGH} games`}>{Array.from({ length: ENOUGH }, (_, i) => <i key={i} className={i < n ? 'on' : ''} />)}</div></section>)
   }
   const top = Math.max(...Object.values(w.parts).flatMap((p) => [p.loss, p.usual])), part = w.weakest, p = part && w.parts[part]
-  const mine = part ? read('mistakes', []).filter((m) => !m.solved && where(m.fen) === part).length : 0
+  const mine = part ? dueNow(read('mistakes', [])).filter((m) => where(m.fen) === part).length : 0
   return (
     <section className="weak">
       <h2>{part ? <>Your weak part: <b>the {part}</b></> : 'No weak part stands out'}</h2>

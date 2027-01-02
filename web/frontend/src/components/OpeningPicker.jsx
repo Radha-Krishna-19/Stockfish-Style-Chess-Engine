@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { listOpenings } from '../lib/api'
 import { coverage } from '../lib/store'
 
-const KINDS = [['romantic', 'Romantic'], ['all', 'All'], ['gambit', 'Gambits'], ['sharp', 'Sharp'], ['solid', 'Solid']]
+const KINDS = [['romantic', 'Attacking'], ['all', 'All'], ['gambit', 'Gambits'], ['sharp', 'Sharp'], ['solid', 'Solid']]
 
 /** Search and choose one opening to learn. */
 export default function OpeningPicker({ value, onPick }) {

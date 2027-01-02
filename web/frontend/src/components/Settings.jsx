@@ -1,14 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
-import { setSound, sound, soundOn } from '../lib/sound'
-import { BOARDS, PIECES, setPieces } from '../lib/theme'
 import { useStored } from '../lib/store'
+import { setSound, sound, soundOn } from '../lib/sound'
+import { BOARDS, LAYOUT, PIECES, setLayout, setPieces, THEMES } from '../lib/theme'
 import { useLook } from './Board'
 import Icon from './Icon'
 
-export default function Settings() {
+const Row = ({ label, children }) => <div className="set-row"><span>{label}</span>{children}</div>
+const Pick = ({ value, options, onPick, label }) => <div className="seg" role="group" aria-label={label}>{options.map(([k, l]) => <button key={String(k)} aria-pressed={value === k} onClick={() => onPick(k)}>{l}</button>)}</div>
+const Switch = ({ label, on, onChange }) => <label className="switch wide">{label}<input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} /><i /></label>
+
+/** Everything about how it looks. Changes show at once on the page behind. */
+export default function Settings({ onAbout }) {
   const [open, setOpen] = useState(false)
   const [look, setLook] = useLook()
   const [set] = useStored('pieces', 'staunty')
+  const [saved] = useStored('layout', {}), lay = { ...LAYOUT, ...saved }
   const [aids, setAids] = useStored('aids', { bar: false, lines: false })
   const [pace, setPace] = useStored('pace', 'human')
   const [snd, setSnd] = useState(soundOn())
@@ -23,16 +29,25 @@ export default function Settings() {
     <div className="settings" ref={box}>
       <button className="nav-btn" aria-expanded={open} aria-label="Settings" onClick={() => setOpen(!open)}><Icon name="gear" size={20} /><span>Settings</span></button>
       {open && (
-        <div className="settings-panel">
-          <span className="label">Board</span>
-          <div className="swatches">{Object.entries(BOARDS).map(([k, b]) => (
-            <button key={k} aria-pressed={look.board === k} onClick={() => setLook({ ...look, board: k })}><i style={{ background: `conic-gradient(${b.dark} 25%, ${b.light} 0 50%, ${b.dark} 0 75%, ${b.light} 0)` }} />{b.name}</button>))}</div>
-          <span className="label">Pieces</span>
-          <div className="swatches sets">{Object.entries(PIECES).map(([k, name]) => <button key={k} aria-pressed={set === k} onClick={() => setPieces(k)}><img src={`/pieces/${k}/wN.svg`} alt="" />{name}</button>)}</div>
-          <button className="sound" aria-pressed={snd} onClick={() => { setSound(!snd); setSnd(!snd); sound('move') }}><Icon name={snd ? 'sound' : 'mute'} />Sound {snd ? 'on' : 'off'}</button>
-          <button className="sound" aria-pressed={aids.bar} onClick={() => setAids({ ...aids, bar: !aids.bar })}><Icon name="chip" />Evaluation bar in games {aids.bar ? 'on' : 'off'}</button>
-          <button className="sound" aria-pressed={aids.lines} onClick={() => setAids({ ...aids, lines: !aids.lines })}><Icon name="list" />Engine lines in games {aids.lines ? 'on' : 'off'}</button>
-          <button className="sound" aria-pressed={pace === 'fast'} onClick={() => setPace(pace === 'fast' ? 'human' : 'fast')}><Icon name="clock" />Opponents move {pace === 'fast' ? 'fast' : 'at a human pace'}</button>
+        <div className="drawer" role="dialog" aria-label="Settings">
+          <header className="talk-head"><h2>Make it yours</h2><button className="icon-btn" aria-label="Close" onClick={() => setOpen(false)}><Icon name="close" /></button></header>
+          <h3>Colours</h3>
+          <div className="themes" role="group" aria-label="Theme">{Object.entries(THEMES).map(([k, l]) => <button key={k} data-theme={k} aria-pressed={lay.theme === k} onClick={() => setLayout({ theme: k })}><i><u /><s /></i>{l}</button>)}</div>
+          <h3>Board</h3>
+          <div className="boards" role="group" aria-label="Board colours">{Object.entries(BOARDS).map(([k, b]) => <button key={k} aria-pressed={look.board === k} title={b.name} aria-label={b.name} onClick={() => setLook({ ...look, board: k })}><i style={{ background: `repeating-conic-gradient(${b.dark} 0 25%, ${b.light} 0 50%) 0 0 / 50% 50%` }} /></button>)}</div>
+          <div className="sets" role="group" aria-label="Pieces">{Object.entries(PIECES).map(([k, name]) => <button key={k} aria-pressed={set === k} onClick={() => setPieces(k)}><span><img src={`/pieces/${k}/wK.svg`} alt="" /><img src={`/pieces/${k}/bN.svg`} alt="" /></span>{name}</button>)}</div>
+          <Switch label="Letters and numbers on the board" on={lay.coords} onChange={(coords) => setLayout({ coords })} />
+          <Switch label="Move signs on the board" on={lay.signs} onChange={(signs) => setLayout({ signs })} />
+          <h3>Layout</h3>
+          <Row label="Panel"><Pick label="Panel side" value={lay.panel} options={[['left', 'Left'], ['right', 'Right']]} onPick={(panel) => setLayout({ panel })} /></Row>
+          <Row label="Panel width"><Pick label="Panel width" value={lay.width} options={[['narrow', 'S'], ['medium', 'M'], ['wide', 'L']]} onPick={(width) => setLayout({ width })} /></Row>
+          <Row label="Board size"><Pick label="Board size" value={lay.board} options={[['small', 'S'], ['medium', 'M'], ['large', 'L']]} onPick={(b) => setLayout({ board: b })} /></Row>
+          <h3>During a game</h3>
+          <Switch label="Sound" on={snd} onChange={(v) => { setSound(v); setSnd(v); sound('move') }} />
+          <Switch label="Evaluation bar" on={aids.bar} onChange={(bar) => setAids({ ...aids, bar })} />
+          <Switch label="Engine lines" on={aids.lines} onChange={(lines) => setAids({ ...aids, lines })} />
+          <Switch label="Opponents move at once" on={pace === 'fast'} onChange={(v) => setPace(v ? 'fast' : 'human')} />
+          <div className="set-foot"><button className="text" onClick={() => { setLayout(LAYOUT); setLook({ board: 'court' }); setPieces('staunty') }}>Back to the original look</button><button className="text" onClick={() => { setOpen(false); onAbout() }}>About Outplay</button></div>
         </div>
       )}
     </div>

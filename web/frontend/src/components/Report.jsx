@@ -8,7 +8,7 @@ import Sign from './Sign'
 const PHASES = [['opening', 'Opening'], ['middlegame', 'Middlegame'], ['endgame', 'Endgame']]
 /** The whole game at a glance, before going through it: accuracy, every sign counted, and how each phase went.
  * onPick(label, white): go to the next move of that kind. */
-export default function Report({ moves, helped, engine, rows, fens, names, result, ready, total, graph, onPick, onStart }) {
+export default function Report({ moves, helped, engine, rows, fens, names, result, ready, total, graph, onPick, onStart, mistakes, onTalk }) {
   const white = countLabels(rows, true), black = countLabels(rows, false), part = useMemo(() => phases(rows, fens || []), [rows, fens])
   const most = Math.max(1, ...Object.values(white), ...Object.values(black)), done = ready >= total
   // the estimate needs the whole game. An engine does not play like a person, so it gets none
@@ -23,11 +23,13 @@ export default function Report({ moves, helped, engine, rows, fens, names, resul
       <div className={`played ${done && style ? '' : 'wait'}`}><b>{done ? ratingText(rated.white) : ''}</b><span title="From the moves alone, on the scale of the opponents here. One game can be off by 200 points.">Estimated rating{helped && <small>{helped === 'white' ? '← with hints' : 'with hints →'}</small>}</span><b>{done ? ratingText(rated.black) : ''}</b></div>
       {graph}
       <div className="report">
-        <ul className="counts">{LABELS.filter((l) => l.key !== 'forced' || white.forced || black.forced).map((l) => (
+        <ul className="counts">{LABELS.filter((l) => white[l.key] || black[l.key]).map((l) => (
           <li key={l.key} style={{ '--sign': l.color }} className={white[l.key] || black[l.key] ? '' : 'none'}>{cell(l.key, white[l.key], 'white')}<span className="tag"><Sign label={l.key} /></span><span className="what">{l.name}</span>{cell(l.key, black[l.key], 'black')}</li>))}</ul>
         <ul className="phases">{PHASES.map(([k, l]) => <li key={k}><b>{part[k].white?.toFixed(0) ?? '–'}</b><span>{l}</span><b>{part[k].black?.toFixed(0) ?? '–'}</b></li>)}</ul>
       </div>
-      <div className="report-foot"><button className="go big" onClick={onStart} autoFocus>Start review</button>{!done && <p className="muted small">Checking move {Math.ceil((ready + 1) / 2)} of {Math.ceil(total / 2)}…</p>}</div>
+      <div className="report-foot">{mistakes === null ? <button className="go big" onClick={onStart} autoFocus>Start review</button> : <>
+        <button className="go big" onClick={mistakes ? onTalk : onStart} disabled={!done} autoFocus>{!done ? `Checking move ${Math.ceil((ready + 1) / 2)} of ${Math.ceil(total / 2)}` : mistakes ? `Go through ${mistakes === 1 ? 'your mistake' : `all ${mistakes} mistakes`}` : 'No mistakes. See the game'}</button>
+        {(mistakes > 0 || !done) && <button className="text" onClick={onStart}>Look at every move instead</button>}</>}</div>
     </>
   )
 }

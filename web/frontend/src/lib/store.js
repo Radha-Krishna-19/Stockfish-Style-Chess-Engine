@@ -31,6 +31,12 @@ export function saveGame(game) {
   write('games', [game, ...all.filter((g) => g.id !== game.id)].slice(0, 200))
 }
 
+/** The finished review of a saved game, kept with it. */
+export function keepReview(id, rows, accuracy) {
+  const all = read('games', []), g = all.find((x) => x.id === id)
+  if (g && (g.accuracy === null || Object.keys(g.reviews || {}).length < rows.length)) write('games', all.map((x) => (x.id === id ? { ...x, accuracy, reviews: Object.fromEntries(rows.map((r, i) => [i, r])) } : x)))
+}
+
 // Openings of the last few games, newest first: the bots steer away from these.
 export const recentOpenings = () => read('games', []).slice(0, 6).map((g) => g.opening).filter(Boolean)
 
@@ -38,9 +44,20 @@ export const recentOpenings = () => read('games', []).slice(0, 6).map((g) => g.o
 export function saveMistake(m) {
   const all = read('mistakes', [])
   const id = `${m.fen.split(' ').slice(0, 4).join(' ')}`
-  write('mistakes', [{ ...m, id, solved: false }, ...all.filter((x) => x.id !== id)].slice(0, 150))
+  write('mistakes', [{ ...m, id, solved: false }, ...all.filter((x) => x.id !== id)].slice(0, 300))
 }
-export const markSolved = (id) => write('mistakes', read('mistakes', []).map((m) => (m.id === id ? { ...m, solved: true } : m)))
+// A mistake you solve comes back after a day, then three days, a week and three weeks. Then it is learned.
+const DAY = 86400000, BACK = [1, 3, 7, 21]
+export function markSolved(id, now = Date.now()) {
+  write('mistakes', read('mistakes', []).map((m) => {
+    if (m.id !== id) return m
+    const step = (m.step || 0) + 1
+    return step > BACK.length ? { ...m, step, solved: true } : { ...m, step, due: now + BACK[step - 1] * DAY }
+  }))
+}
+/** You missed it again: start over, and see it again today. */
+export const markMissed = (id) => write('mistakes', read('mistakes', []).map((m) => (m.id === id ? { ...m, step: 0, due: 0 } : m)))
+export const dueNow = (all, now = Date.now()) => all.filter((m) => !m.solved && (m.due || 0) <= now)
 
 // ---- opening lessons: which replies you have already faced, position by position --------
 // { opening: { position: { o: [replies possible], m: { reply: times met } } } }

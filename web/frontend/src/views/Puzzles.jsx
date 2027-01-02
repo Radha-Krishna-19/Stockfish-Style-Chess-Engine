@@ -5,7 +5,7 @@ import { nextPuzzle, positionOf } from '../lib/api'
 import { judge, wake } from '../lib/coach'
 import { applyUci, sideToMove } from '../lib/game'
 import { soundFor } from '../lib/sound'
-import { markSolved, useStored } from '../lib/store'
+import { dueNow, markMissed, markSolved, useStored } from '../lib/store'
 import { take } from '../lib/focus'
 import { RATE, rate } from '../lib/tal'
 import { where } from '../components/Weak'
@@ -18,10 +18,11 @@ const FINE = ['best', 'excellent', 'good', 'brilliant']
 export default function Puzzles() {
   const [mistakes] = useStored('mistakes', [])
   const [aimed] = useState(() => take('puzzles')), [mode, setMode] = useState(aimed?.mode || 'rated'), [phase, setPhase] = useState(aimed?.phase || null)
-  const mine = useMemo(() => mistakes.filter((m) => !m.solved && (!phase || where(m.fen) === phase)), [mode, phase]) // eslint-disable-line react-hooks/exhaustive-deps
-  const tabs = <div className="tabs three" role="group" aria-label="Which puzzles"><button aria-pressed={mode === 'rated'} onClick={() => setMode('rated')}>Puzzles</button><button aria-pressed={mode === 'mine'} onClick={() => setMode('mine')}>Mistakes{mine.length ? ` (${mine.length})` : ''}</button><button aria-pressed={mode === 'end'} onClick={() => setMode('end')}>Endgames</button></div>
+  const mine = useMemo(() => dueNow(mistakes).filter((m) => (!phase || where(m.fen) === phase)), [mode, phase]) // eslint-disable-line react-hooks/exhaustive-deps
+  const tabs = <div className="tabs four" role="group" aria-label="Which puzzles"><button aria-pressed={mode === 'rated'} onClick={() => setMode('rated')}>Puzzles</button><button aria-pressed={mode === 'mine'} onClick={() => setMode('mine')}>Mistakes{mine.length ? ` (${mine.length})` : ''}</button><button aria-pressed={mode === 'end'} onClick={() => setMode('end')}>Endgames</button><button aria-pressed={mode === 'sacrifice'} onClick={() => setMode('sacrifice')}>Sacrifices</button></div>
   if (mode === 'end') return <Endgames tabs={tabs} />
   const top = <>{tabs}{phase && <p className="only">Only {phase} positions <button className="text" onClick={() => setPhase(null)}>Show all</button></p>}</>
+  if (mode === 'sacrifice') return <Rated key="sac" set="tal" tabs={top} title="Give something up, and win." />
   return mode === 'rated' ? <Rated key={`r${phase}`} set="puzzles" phase={phase} tabs={top} /> : <Mine key={phase} tabs={top} list={mine} />
 }
 
@@ -44,8 +45,8 @@ export function Rated({ set, tabs, title, phase }) {
 function Mine({ tabs, list }) {
   const [i, setI] = useState(0)
   const m = list[i]
-  if (!m) return <section className="stage"><span className="evalbar-gap" /><div className="board-col"><Board fen={undefined} /></div><aside className="side setup">{tabs}<div className="blank"><h2>{list.length ? 'All done' : 'Nothing here yet'}</h2><p className="muted">Your mistakes from games land here.</p></div></aside></section>
-  return <Solver key={m.id} p={{ id: m.id, kind: 'mine', fen: m.fen, moves: [m.best], bad: m.bad }} tabs={tabs} onResult={(ok) => ok && markSolved(m.id)} onNext={() => setI(i + 1)} />
+  if (!m) return <section className="stage"><span className="evalbar-gap" /><div className="board-col"><Board fen={undefined} /></div><aside className="side setup">{tabs}<div className="blank"><h2>{list.length ? 'All done' : 'Nothing here yet'}</h2><p className="muted">{list.length ? 'The ones you solved come back in a day, then later and later, until they stay.' : 'Mistakes from your games land here. When you solve one, it comes back later to see if it stayed.'}</p></div></aside></section>
+  return <Solver key={m.id} p={{ id: m.id, kind: 'mine', fen: m.fen, moves: [m.best], bad: m.bad }} tabs={tabs} onResult={(ok) => (ok ? markSolved(m.id) : markMissed(m.id))} onNext={() => setI(i + 1)} />
 }
 
 /**

@@ -66,7 +66,7 @@ function Game({ g, setGame, bot, onReview, onAnalyse, onNew, onAgain }) {
   const fresh = Boolean(pos && pos.san.length === n)       // the server's answer is about the current moves
   const over = Boolean(g.ended || (fresh && pos.result))
   const patch = useCallback((f) => setGame((x) => (x && x.id === g.id ? { ...x, ...f(x) } : x)), [g.id, setGame])
-  const push = useCallback((uci, options) => patch((x) => ({ moves: [...x.moves, uci], options: options?.length ? { ...x.options, [x.moves.length]: options } : x.options })), [patch])
+  const push = useCallback((uci, options) => patch((x) => ({ moves: [...x.moves, uci], ...(clock[2] ? { clocks: { ...x.clocks, [x.moves.length]: Math.round(timeRef.current[x.moves.length % 2 ? 'black' : 'white']) } } : {}), options: options?.length ? { ...x.options, [x.moves.length]: options } : x.options })), [patch, clock])
 
   const chatty = talks(g), patchRef = useRef(patch)
   patchRef.current = patch
@@ -195,7 +195,7 @@ function Game({ g, setGame, bot, onReview, onAnalyse, onNew, onAgain }) {
   const settled = Boolean(g.reviews[n - 1]) || Boolean(g.ended) || Boolean(error)
   useEffect(() => {
     if (!over || !fresh || g.saved || n < 2 || !settled) return
-    saveGame({ id: g.id, date: Date.now(), bot: title, human, moves: g.moves, sans: pos.san, reviews: g.reviews, outcome, how: g.ended ? g.ended.text : resultText(pos.result, pos.winner), accuracy, opening: pos.opening, tag, mode: g.mode, helped: Boolean(g.helped || aids.lines) })
+    saveGame({ id: g.id, date: Date.now(), bot: title, human, moves: g.moves, sans: pos.san, reviews: g.reviews, clocks: g.clocks, opponent: bot.rating || null, outcome, how: g.ended ? g.ended.text : resultText(pos.result, pos.winner), accuracy, opening: pos.opening, tag, mode: g.mode, helped: Boolean(g.helped || aids.lines) })
     if (tal) fileTal(g, outcome)
     patch(() => ({ saved: true }))
   }, [over, fresh, g, n, settled, title, human, pos, outcome, accuracy, tag, tal, patch, aids.lines])
@@ -334,7 +334,7 @@ function Game({ g, setGame, bot, onReview, onAnalyse, onNew, onAgain }) {
               <div className="finish-body">
                 <p className="finish-score">{tag === '1/2-1/2' ? '½ – ½' : tag.replace('-', ' – ')}</p>
                 {sacs ? <TalLine s={sacs} /> : accuracy !== null && <p className="muted"><Count to={accuracy} />% accuracy</p>}
-                <button className="go big" disabled={n < 2} onClick={() => onReview({ moves: g.moves, reviews: g.reviews, human, bot: title, tag, helped: g.helped })}>Game review</button>
+                <button className="go big" disabled={n < 2} onClick={() => onReview({ id: g.id, moves: g.moves, reviews: g.reviews, clocks: g.clocks, opponent: bot.rating || null, human, bot: title, tag, helped: g.helped })}>Game review</button>
                 <div className="finish-row"><button onClick={onAgain}>{lesson ? 'Again' : 'Rematch'}</button><button onClick={onNew}>New game</button></div>
               </div>
             </div>
@@ -359,7 +359,7 @@ function Game({ g, setGame, bot, onReview, onAnalyse, onNew, onAgain }) {
           <button onClick={() => go(n)} disabled={live} aria-label="Latest move"><Icon name="last" size={20} /></button>
         </div>
         {asking ? <div className="tools confirm"><span>Resign?</span><button className="danger" onClick={resign}>Yes</button><button onClick={() => setAsking(false)}>No</button></div>
-          : ended ? <div className="tools confirm"><button className="go" onClick={() => onReview({ moves: g.moves, reviews: g.reviews, human, bot: title, tag, helped: g.helped })}>Review</button><button onClick={onAgain}>{lesson ? 'Again' : 'Rematch'}</button><button onClick={onNew}>New</button></div>
+          : ended ? <div className="tools confirm"><button className="go" onClick={() => onReview({ id: g.id, moves: g.moves, reviews: g.reviews, clocks: g.clocks, opponent: bot.rating || null, human, bot: title, tag, helped: g.helped })}>Review</button><button onClick={onAgain}>{lesson ? 'Again' : 'Rematch'}</button><button onClick={onNew}>New</button></div>
             : (
               <div className="tools">
                 <button onClick={() => (n < 2 + (g.start?.length || 0) ? onNew() : setAsking(true))}><Icon name="flag" size={20} /><span>{n < 2 + (g.start?.length || 0) ? 'Leave' : 'Resign'}</span></button>

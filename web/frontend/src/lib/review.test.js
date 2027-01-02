@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { LABEL, accuracyOf, countLabels, sansFromPgn, toPgn, winChance } from './review'
 import { captured } from './game'
-import { markSolved, read, recentOpenings, saveGame, saveMistake } from './store'
+import { dueNow, markMissed, markSolved, read, recentOpenings, saveGame, saveMistake } from './store'
 
 test('accuracy averages one side and ignores gaps', () => {
   const rows = [{ white: true, loss: 0, label: 'best' }, undefined, { white: true, loss: 30, label: 'blunder' }, { white: false, loss: 0, label: 'book' }]
@@ -27,5 +27,9 @@ test('a repeated mistake is one puzzle, and can be solved', () => {
   const fen = '4k3/8/8/8/8/8/8/4K2R w K - 0 1'
   saveMistake({ fen }); saveMistake({ fen: fen.replace('0 1', '3 9') })
   expect(read('mistakes', [])).toHaveLength(1)
-  markSolved(read('mistakes', [])[0].id); expect(read('mistakes', [])[0].solved).toBe(true)
+  const id = read('mistakes', [])[0].id, day = 86400000
+  markSolved(id, 0); expect(dueNow(read('mistakes', []), day - 1)).toHaveLength(0); expect(dueNow(read('mistakes', []), day)).toHaveLength(1)      // back after a day
+  markMissed(id); expect(dueNow(read('mistakes', []), 0)).toHaveLength(1)
+  for (let i = 0; i < 5; i++) markSolved(id, 0)
+  expect(read('mistakes', [])[0].solved).toBe(true)                                                                                                  // solved five times over a month: learned
 })

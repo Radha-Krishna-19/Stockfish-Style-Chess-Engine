@@ -7,39 +7,24 @@ import Report from '../components/Report'
 import Moves from '../components/Moves'
 import Sign from '../components/Sign'
 import { glide } from '../lib/motion'
-import { positionOf, sanToUci } from '../lib/api'
+import { positionOf } from '../lib/api'
 import { explainMove, judge } from '../lib/coach'
 import { START_FEN, applyUci, formatScore } from '../lib/game'
 import { useLines } from '../lib/lines'
-import { LABEL, accuracyOf, sansFromPgn, toPgn, winChance } from '../lib/review'
+import { momentsOf } from '../lib/moments'
+import { LABEL, accuracyOf, toPgn, winChance } from '../lib/review'
+import { keepReview } from '../lib/store'
 import { soundFor } from '../lib/sound'
+import Bring from './Bring'
+import Moments from './Moments'
 import { Count } from './Play'
 import { useWheel } from '../lib/wheel'
 
 /** given: {moves, reviews}. Reviews already made during the game are reused. */
-export default function Review({ given, onBack, onAnalyse }) {
+export default function Review({ given, onBack, onAnalyse, onTrain, onPlay }) {
   const [game, setGame] = useState(given)
-  const [pgn, setPgn] = useState('')
-  const [error, setError] = useState('')
-  const [loading, setLoading] = useState(false)
-  const load = async () => {
-    setError(''); setLoading(true)
-    try { const r = await sanToUci(sansFromPgn(pgn)); if (!r.moves.length) throw new Error('There are no moves in that text.'); setGame({ moves: r.moves, reviews: {} }) } catch (e) { setError(e.message) } finally { setLoading(false) }
-  }
-  if (game?.moves?.length) return <Reviewed key={game.moves.join('')} game={game} onAnalyse={onAnalyse} onClose={() => { setGame(null); setPgn('') }} />
-  return (
-    <section className="stage">
-      <span className="evalbar-gap" />
-      <div className="board-col"><Board fen={START_FEN} /></div>
-      <aside className="side setup">
-        <div className="panel-title"><button className="icon-btn" aria-label="Back to games" onClick={onBack}><Icon name="prev" /></button><h1>Review a game</h1></div>
-        <div className="paste"><label className="muted" htmlFor="pgn">Paste the moves (PGN)</label>
-          <textarea id="pgn" className="pgn" value={pgn} onChange={(e) => setPgn(e.target.value)} placeholder="1. e4 e5 2. Nf3 Nc6 …" />
-          {error && <p className="error">{error}</p>}</div>
-        <div className="solve-foot"><button className="go big" onClick={load} disabled={!pgn.trim() || loading}>{loading ? 'Reading…' : 'Review'}</button></div>
-      </aside>
-    </section>
-  )
+  if (game?.moves?.length) return <Reviewed key={game.moves.join('')} game={game} onAnalyse={onAnalyse} onTrain={onTrain} onPlay={onPlay} onClose={onBack} />
+  return <Bring onGame={setGame} onBack={onBack} />
 }
 
 const NONE = []
@@ -66,8 +51,9 @@ function useTry(moves, line) {
   return { sans, error, row: all ? rows[all.slice(0, at).join(' ')] : null }
 }
 
-function Reviewed({ game, onClose, onAnalyse }) {
+function Reviewed({ game, onClose, onAnalyse, onTrain, onPlay }) {
   const { moves } = game
+  const [talking, setTalking] = useState(false)   // the coach is going through your mistakes
   const [rows, setRows] = useState(() => moves.map((_, i) => (game.reviews?.[i]?.v === VERSION ? game.reviews[i] : undefined)))
   const [pos, setPos] = useState(null)
   const [started, setStarted] = useState(game.at !== undefined)  // the report comes first, over the final position
@@ -161,6 +147,9 @@ function Reviewed({ game, onClose, onAnalyse }) {
   useEffect(() => { if (quiet.current) { quiet.current = !pos; return } if (shownSan) soundFor(shownSan, shownSan.includes('#')) }, [curKey, shownSan, pos])
 
   const ready = rows.filter(Boolean).length
+  const list = useMemo(() => (game.human && ready === total ? momentsOf(rows, game.human) : NONE), [rows, ready, total, game.human])
+  // a game from the list keeps its review, so opening it again costs nothing
+  useEffect(() => { if (game.id && ready === total && total) keepReview(game.id, rows, accuracyOf(rows, game.human === 'white')) }, [game.id, game.human, ready, total])      // eslint-disable-line react-hooks/exhaustive-deps
   const evals = useMemo(() => { const out = [20]; for (const r of rows) { if (!r) break; out.push(r.score_after) } return out }, [rows])
   const row = exploring ? mine.row : rows[ply - 1]
   const last = cur.at(-1), best = exploring ? lines?.[0]?.uci : null
@@ -181,7 +170,11 @@ function Reviewed({ game, onClose, onAnalyse }) {
   }
   const foe = game.bot || 'Opponent', names = game.human ? { [game.human]: 'You', [game.human === 'white' ? 'black' : 'white']: foe } : { white: 'White', black: 'Black' }
   const tag = game.tag || (pos?.winner ? (pos.winner === 'white' ? '1-0' : '0-1') : pos?.result ? '1/2-1/2' : null), won = tag && tag !== '*' ? (tag === '1/2-1/2' ? { white: '½', black: '½' } : { white: tag[0], black: tag[2] }) : null
-  const graph = <EvalGraph evals={evals} total={total + 1} rows={rows} ply={ply} onPick={goTo} />
+  const curve = (at, pick, lit) => <EvalGraph evals={evals} total={total + 1} rows={rows} ply={at} onPick={pick} lit={lit} />
+  const graph = curve(ply, goTo)
+  const talk = () => glide(() => setTalking(true))
+  const rating = Math.min(1900, Math.max(1100, game.opponent || 1500))
+  if (talking && list.length) return <Moments game={game} pos={pos} rows={rows} list={list} rating={rating} graph={(i, pick) => curve(i + 1, pick, list)} onClose={() => glide(() => setTalking(false), -1)} onTrain={onTrain} onPlay={onPlay} />
   return (
       <section className="stage" ref={stage}>
         <EvalBar orientation={flip ? 'black' : 'white'} cp={score} label={formatScore(score ?? 0)} />
@@ -199,8 +192,8 @@ function Reviewed({ game, onClose, onAnalyse }) {
           </div>
         </div>
         {!started ? (
-          <aside className="side side-report"><Report helped={game.helped ? game.human : null} moves={moves} engine={game.human && !/^Maia /.test(game.bot || '') ? (game.human === 'white' ? 'black' : 'white') : null} rows={rows} fens={pos?.fens} names={names} result={won} ready={ready} total={total} graph={graph} onPick={jump} onStart={begin} />
-            <div className="tools"><button onClick={onClose}><Icon name="plus" size={20} /><span>Another</span></button><button onClick={() => setFlip(!flip)}><Icon name="flip" size={20} /><span>Flip</span></button><button onClick={download} disabled={!pos}><Icon name="save" size={20} /><span>PGN</span></button></div></aside>
+          <aside className="side side-report"><Report helped={game.helped ? game.human : null} moves={moves} engine={game.human && !/^Maia /.test(game.bot || '') ? (game.human === 'white' ? 'black' : 'white') : null} rows={rows} fens={pos?.fens} names={names} result={won} ready={ready} total={total} graph={graph} onPick={jump} onStart={begin} mistakes={game.human ? list.length : null} onTalk={talk} />
+            <div className="tools"><button onClick={onClose}><Icon name="prev" size={20} /><span>Games</span></button><button onClick={() => setFlip(!flip)}><Icon name="flip" size={20} /><span>Flip</span></button><button onClick={download} disabled={!pos}><Icon name="save" size={20} /><span>PGN</span></button></div></aside>
         ) : (
         <aside className="side">
           <div className="review-top">
@@ -222,13 +215,14 @@ function Reviewed({ game, onClose, onAnalyse }) {
   )
 }
 
-function EvalGraph({ evals, total, rows, ply, onPick }) {
+/** The story of a game: White's winning chances, move by move. lit: move numbers to keep bright; the rest fade. */
+export function EvalGraph({ evals, total, rows, ply, onPick, lit }) {
   const W = 1000, H = 160
   const x = (i) => (total > 1 ? (i / (total - 1)) * W : 0)
   const y = (cp) => H - (winChance(cp) / 100) * H
   const pts = evals.map((e, i) => `${x(i).toFixed(1)} ${y(e).toFixed(1)}`)
   return (
-    <div className="graph">
+    <div className={`graph ${lit ? 'has-lit' : ''}`}>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="White's winning chances through the game. Click to jump to a move."
         onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); onPick(Math.round(((e.clientX - r.left) / r.width) * (total - 1))) }}>
         <path d={`M0 ${H} L${pts.join(' L')} L${x(evals.length - 1).toFixed(1)} ${H} Z`} className="g-white" />
@@ -236,8 +230,8 @@ function EvalGraph({ evals, total, rows, ply, onPick }) {
         <line x1="0" x2={W} y1={H / 2} y2={H / 2} className="g-mid" />
         <line x1={x(ply)} x2={x(ply)} y1="0" y2={H} className="g-cur" />
       </svg>
-      {rows.map((r, i) => r && evals[i + 1] !== undefined && ['brilliant', 'great', 'tricky', 'brave', 'mistake', 'miss', 'blunder'].includes(r.label) && (
-        <i key={i} className="g-dot" style={{ left: `${x(i + 1) / 10}%`, top: `${(y(evals[i + 1]) / H) * 100}%`, background: LABEL[r.label].color }} />))}
+      {rows.map((r, i) => r && evals[i + 1] !== undefined && (lit ? lit.includes(i) : ['brilliant', 'great', 'tricky', 'brave', 'mistake', 'miss', 'blunder'].includes(r.label)) && (
+        <i key={i} className={`g-dot ${lit && ply === i + 1 ? 'now' : ''}`} style={{ left: `${x(i + 1) / 10}%`, top: `${(y(evals[i + 1]) / H) * 100}%`, background: LABEL[r.label].color }} />))}
     </div>
   )
 }

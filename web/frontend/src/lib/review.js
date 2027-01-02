@@ -58,7 +58,7 @@ export function phases(rows, fens) {
 // PGN text for a finished game.
 export function toPgn(sans, { white = 'You', black = 'Engine', result = '*', opening = null, date = new Date() } = {}) {
   const d = `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, '0')}.${String(date.getDate()).padStart(2, '0')}`
-  const head = [['Event', 'Casual game'], ['Site', 'Chess Engine'], ['Date', d], ['White', white], ['Black', black], ['Result', result], ...(opening ? [['Opening', opening]] : [])]
+  const head = [['Event', 'Casual game'], ['Site', 'Outplay'], ['Date', d], ['White', white], ['Black', black], ['Result', result], ...(opening ? [['Opening', opening]] : [])]
     .map(([k, v]) => `[${k} "${v}"]`).join('\n')
   const body = sans.map((s, i) => (i % 2 === 0 ? `${i / 2 + 1}. ${s}` : s)).join(' ')
   return `${head}\n\n${body} ${result}\n`

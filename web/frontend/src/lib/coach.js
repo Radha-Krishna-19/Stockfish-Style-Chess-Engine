@@ -79,19 +79,23 @@ export const scoutBest = (moves, onBest, signal) => {
 /** Stockfish on one position, for playing endings out. `only` limits the moves. */
 export const consult = ({ fen, moves = [], only, lines = 1, ms = 500 }, signal) => scout.search({ fen, moves, only, lines, ms, signal })
 
+/** The best move and every move that is just as good. Often there are two or three, and a coach should say so. */
+export const equals = (lines = []) => lines.filter((l) => lines[0].score - l.score <= 25).map((l) => l.uci)
+
 const told = new Map()
-/** Why the last move got its label, with the lines that prove it. Uses the second engine, so the review itself is not held up. */
-export async function explainMove({ moves, here, check, over, tricky = false, rating = 1500 }, signal) {
-  const k = key(null, moves) + (tricky ? '?' : '')
+/** Why the last move got its label, with the lines that prove it. deep: think longer, for the lesson itself. Uses the second engine, so the review itself is not held up. */
+export async function explainMove({ moves, here, check, over, tricky = false, rating = 1500, deep = false }, signal) {
+  const k = key(null, moves) + (tricky ? '?' : '') + (deep ? '!' : '')
   if (told.has(k)) return told.get(k)
   const ask = async (job) => send(await scout.search({ signal, ...job }))
-  const before = await ask({ moves: moves.slice(0, -1), ms: 420, lines: 3 })
+  const before = await ask({ moves: moves.slice(0, -1), ms: deep ? 1500 : 420, lines: deep ? 5 : 3 })
   const now = over ? null : await ask({ moves, ms: 280 })
   const threat = over || check ? null : (await ask({ fen: passed(here), ms: 120 }))?.lines[0] || null
   const body = { moves, before, now, threat, rating, tricky }
   let out = await coachExplain(body, signal)
   if (out.row.ask) { body.replies = await answers(scout, { moves }, out.row.ask, signal); out = await coachExplain(body, signal) }
   if (out.want) out = await coachExplain({ ...body, taken: await ask({ moves: [...moves, out.want], ms: 300 }) }, signal)
+  out = { ...out, equal: equals(before?.lines) }
   told.set(k, out)
   return out
 }
