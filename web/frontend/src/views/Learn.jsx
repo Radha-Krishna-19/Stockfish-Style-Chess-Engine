@@ -72,7 +72,7 @@ function Coach({ lesson, rating, onBack, onPractise }) {
             {at >= 0 && <p className="calc-line small-line">{path.map((i, k) => <button key={i} className={i === at ? 'cur' : ''} onClick={() => go(i)}>{sans[k]}</button>)}</p>}
             <div className="coach-words" key={at} aria-live="polite">
               {at < 0 ? <Intro lesson={lesson} /> : <>{node.name && <h2>{node.name}</h2>}<p>{node.words || (node.mine ? '' : 'He plays this.')}</p>
-                {node.mine && lesson.words && <Steps on={question(node)} />}{stands && node.mine && <p className={`stands ${/worse|Worse/.test(stands) ? 'low' : ''}`}><b>{stands}</b> {formatScore(node.score)} if he plays perfectly</p>}</>}
+                {node.mine && lesson.words && <Steps on={question(node)} />}{stands && node.mine && <p className={`stands ${/worse|Worse/.test(stands) ? 'low' : ''}`}><b>{stands}</b>{!node.san.includes('#') && ` ${formatScore(node.score)} if he plays perfectly`}</p>}</>}
             </div>
             {asking && <div className="your-turn"><h3>Your turn. Find the move.</h3>{hints === 0 ? <ol className="asks">{ASK.map((q) => <li key={q}>{q}</li>)}</ol> : <p>{miss?.san && <><b>{miss.san}</b> is not it. </>}{clue(next).slice(0, Math.min(hints, 2)).join(' ')}</p>}</div>}
             {!yourMove && kids.length > 1 && <Fork kids={kids} t={t} seen={seen} rating={rating} side={side} onPick={go} />}
