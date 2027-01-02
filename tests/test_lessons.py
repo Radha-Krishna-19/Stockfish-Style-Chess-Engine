@@ -50,6 +50,19 @@ def test_the_lesson_is_what_you_practise():
     assert rows[0][7] and not any(r[7] for r in rows[1:])
 
 
+def test_the_london_is_practised_with_its_lesson():
+    c = openings.course("London System")
+    board, mine = Board(), 0
+    for line in lessons.practice_lines()["London System"]:
+        board = Board()
+        for i, san in enumerate(line):
+            if i % 2 == 0:
+                mine += 1
+                assert len(c.moves[openings.key(board)]) == 1, line[:i]
+            board.make_move(openings._parse_san(board, san))
+    assert mine > 500 and len(c.goal) > 5
+
+
 def test_openings_without_words_still_show_their_lines():
     for name in ("Romantic: Alien Gambit", "Romantic: Elephant Gambit", "Italian Game", "Sicilian Defence: Najdorf Variation"):
         x = client.post("/api/opening-lesson", json={"name": name}).json()

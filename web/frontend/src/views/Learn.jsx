@@ -4,7 +4,7 @@ import Icon from '../components/Icon'
 import { maiaReplies, openingLesson, positionOf } from '../lib/api'
 import { consult, wake } from '../lib/coach'
 import { applyUci, formatScore, sideToMove, START_FEN } from '../lib/game'
-import { ASK, clue, done, ends, nextLine, pathTo, question, share, SHORT, standing, tree } from '../lib/learn'
+import { ASK, clue, done, ends, learned, nextLine, pathTo, question, share, SHORT, standing, tree } from '../lib/learn'
 import { sound, soundFor } from '../lib/sound'
 import { useStored } from '../lib/store'
 
@@ -45,7 +45,7 @@ function Coach({ lesson, rating, onBack, onPractise }) {
   useEffect(() => { if (over && !seen.has(at)) setStored((x) => [...new Set([...x, lineKey(at)])]) }, [over, at])      // eslint-disable-line react-hooks/exhaustive-deps
   const go = (i) => { const n = t.at(i); if (i >= 0) soundFor(n.san, n.san.includes('#')); setAt(i); setTab('coach') }
   const back = () => go(node.up === null || at < 0 ? -1 : node.up)
-  const onward = () => { const n = nextLine(t, seen.has(at) || !over ? seen : new Set([...seen, at]), at); if (n) go(n.start); else go(-1) }
+  const onward = () => { const n = nextLine(t, seen.has(at) || !over ? seen : new Set([...seen, at]), at, rating); if (n) go(n.start); else go(-1) }
   const play = (uci) => {
     const k = kids.find((x) => x.uci.slice(0, 4) === uci.slice(0, 4))
     if (k) { go(k.i); return }
@@ -65,7 +65,7 @@ function Coach({ lesson, rating, onBack, onPractise }) {
       <span className="evalbar-gap" />
       <div className="board-col"><Board fen={tried || fen} orientation={side} lastMove={tried ? undefined : node.uci} legal={tried ? NONE : legal} turn={sideToMove(fen)} canMove={(c) => !tried && c === sideToMove(fen)[0]} onMove={play} arrows={arrows} /></div>
       <aside className="side setup">
-        <Head title={clean(lesson.name)} onBack={onBack}><span className="learned" title="Lines finished">{seen.size} / {total}</span></Head>
+        <Head title={clean(lesson.name)} onBack={onBack}><span className="learned" title={`${seen.size} of ${total} lines. Common lines count more.`}>{Math.floor(learned(t, seen, rating) * 100 + 1e-6)}% learned</span></Head>
         <div className="tabs two" role="group" aria-label="View"><button aria-pressed={tab === 'coach'} onClick={() => setTab('coach')}>Coach</button><button aria-pressed={tab === 'lines'} onClick={() => setTab('lines')}>All lines</button></div>
         {tab === 'lines' ? <Lines t={t} seen={seen} at={at} rating={rating} side={side} onPick={go} /> : (
           <div className="solve vision coach-view">
@@ -77,14 +77,14 @@ function Coach({ lesson, rating, onBack, onPractise }) {
             {asking && <div className="your-turn"><h3>Your turn. Find the move.</h3>{hints === 0 ? <ol className="asks">{ASK.map((q) => <li key={q}>{q}</li>)}</ol> : <p>{miss?.san && <><b>{miss.san}</b> is not it. </>}{clue(next).slice(0, Math.min(hints, 2)).join(' ')}</p>}</div>}
             {!yourMove && kids.length > 1 && <Fork kids={kids} t={t} seen={seen} rating={rating} side={side} onPick={go} />}
             {node.same !== null && node.same !== undefined && <button className="go" onClick={() => go(node.same)}>Go on from there</button>}
-            {over && (node.same === null || node.same === undefined) && <p className="muted">That is the end of this line.{seen.size < total ? '' : ' You have seen all of them.'}</p>}
+            {over && (node.same === null || node.same === undefined) && <p className="muted">That is the end of this line.{seen.size < total ? ' Next comes the most common one you have not seen.' : ' You have seen all of them.'}</p>}
           </div>)}
         {tab === 'coach' && <div className="solve-foot"><div className="tools">
           <button onClick={back} disabled={at < 0}><Icon name="prev" size={20} /><span>Back</span></button>
           {asking ? <button onClick={() => (hints > 2 ? go(next.i) : setHints(hints + 1))}><Icon name="hint" size={20} /><span>{hints > 2 ? 'Play it' : hints > 1 ? 'Show me' : 'Clue'}</span></button>
             : over ? <button className="strong" onClick={onward}><Icon name="next" size={20} /><span>{seen.size < total ? 'Next line' : 'Start again'}</span></button>
               : next ? <button className="strong" onClick={() => go(next.i)}><Icon name="next" size={20} /><span>{at < 0 ? 'Start' : 'Next'}</span></button>
-                : <button className="strong" onClick={() => { const todo = kids.find((k) => !done(t, seen, k.i)) || kids[0]; go(todo.i) }}><Icon name="next" size={20} /><span>{kids.some((k) => !done(t, seen, k.i)) ? 'Next answer' : 'Main line'}</span></button>}
+                : <button className="strong" onClick={() => { const usual = [...kids].sort((a, b) => (share(b, rating) ?? 0) - (share(a, rating) ?? 0)), todo = usual.find((k) => !done(t, seen, k.i)) || usual[0]; go(todo.i) }}><Icon name="next" size={20} /><span>{kids.some((k) => !done(t, seen, k.i)) ? 'Next answer' : 'Main line'}</span></button>}
           <button onClick={onPractise}><Icon name="board" size={20} /><span>Practise</span></button></div></div>}
       </aside>
     </section>
@@ -112,20 +112,22 @@ function Fork({ kids, t, seen, rating, side, onPick }) {
 
 /** Every line, as a list that follows the tree. Lines share their beginning; only what is new is written out. */
 function Lines({ t, seen, at, rating, side, onPick }) {
-  const here = new Set(pathTo(t, at))
+  const here = new Set(pathTo(t, at)), [open, setOpen] = useState(NONE), big = ends(t).length > 60
   const rows = []
   const walk = (i, depth) => {
     const run = []; let n = t.at(i)
     for (;;) { if (n.i >= 0) run.push(n); if (n.kids.length !== 1) break; n = t.all[n.kids[0]] }
-    if (run.length) rows.push({ run, depth, end: n })
+    const more = ends(t, n.i).length, fold = big && depth > 1 && n.kids.length > 0 && !open.includes(n.i) && !here.has(n.i)
+    if (run.length) rows.push({ run, depth, end: n, fold: fold ? more : 0 })
+    if (fold) return
     const ks = n.kids.map((k) => t.all[k]).sort((a, b) => (share(b, rating) ?? 0) - (share(a, rating) ?? 0))
     for (const k of ks) walk(k.i, depth + 1)
   }
   walk(-1, 0)
   return (
-    <ul className="all-lines">{rows.map(({ run, depth, end }) => { const first = run[0], s = numbers(run.map((n) => n.san), first.ply - 1), p = depth ? share(first, rating) : null; return (
+    <ul className="all-lines">{rows.map(({ run, depth, end, fold }) => { const first = run[0], s = numbers(run.map((n) => n.san), first.ply - 1), p = depth ? share(first, rating) : null; return (
       <li key={first.i} style={{ '--d': depth }} className={here.has(first.i) ? 'here' : ''}>{first.name && depth > 0 && <span className="title">{first.name}{p !== null && <em>{percent(p)}</em>}{!end.kids.length && seen.has(end.i) && <Icon name="check" size={15} />}</span>}
-        <span className="run">{run.map((n, k) => <button key={n.i} className={`${n.i === at ? 'cur' : ''} ${n.mine ? 'mine' : ''}`} onClick={() => onPick(n.i)}>{s[k]}</button>)}{!end.kids.length && end.score !== null && end.score !== undefined && <small className={/orse/.test(standing(end.score, side)) ? 'low' : ''}>{standing(end.score, side)}</small>}</span></li>) })}</ul>
+        <span className="run">{run.map((n, k) => <button key={n.i} className={`${n.i === at ? 'cur' : ''} ${n.mine ? 'mine' : ''}`} onClick={() => onPick(n.i)}>{s[k]}</button>)}{!end.kids.length && end.score !== null && end.score !== undefined && <small className={/orse/.test(standing(end.score, side)) ? 'low' : ''}>{standing(end.score, side)}</small>}{fold > 0 && <button className="unfold" onClick={() => setOpen([...open, end.i])}>{fold} {fold === 1 ? 'line' : 'lines'}<Icon name="next" size={13} /></button>}</span></li>) })}</ul>
   )
 }
 

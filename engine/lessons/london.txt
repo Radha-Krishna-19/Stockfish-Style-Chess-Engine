@@ -1,0 +1,954 @@
+@name London System
+@side white
+@goal Bf4
+@idea One set-up against almost everything: bishop to f4, a wall of pawns on d4, e3 and c3, and a knight on e5. Nothing is sacrificed. You make his pieces bad first, and then the tactics come.
+@plan Bf4, e3, Nf3, c3, Nbd2, Bd3, then Ne5 and attack the king. Against ...g6 the c-pawn goes to c4 instead: take space and stop ...e5.
+@rule If his bishop leaves c8, look at b7: c4 and Qb3. If he offers a trade on d6, go back to g3.
+@risk Almost none. If you forget everything and only play the set-up, you are equal. Be careful with one thing: when the queens face each other, take the queens before you take back.
+# One line per move, indented by one space for every move before it. Lines with the same indent are choices.
+# move ? | name of the branch | what the coach says | arrows, or => the same position reached before
+d4 | | Take the centre. The London is a set-up: nearly the same moves against almost everything he does. You learn ideas, not long lines. | c1f4
+ d5 | He takes the centre too | The most common answer.
+  Bf4 | | The London move. Bring this bishop out first, because your next move, e3, would lock it in. It looks all the way to c7. | f4c7
+   Nf6 | He develops a knight | Simple and good.
+    e3 | | Support d4 and open the way for your other bishop. Your wall is d4, e3 and c3. | f1d3
+     e6 | He builds his own wall | Solid. But his bishop on c8 is now locked in, and yours is not.
+      Nf3 | | Everything to its usual square. The knight is already dreaming of e5. | f3e5
+       c5 | He hits d4 | The best plan for him: attack your wall.
+        c3 | | The wall is complete. If he takes on d4, you take back with the e-pawn and get the open e-file. | c3d4
+         Nc6 | He attacks d4 again | The main position of the London.
+          Nbd2 | | The knight goes to d2, not c3: the pawn stands there. From here it helps e4 and e5. | d2e4 d2f3
+           Bd6 | He offers a bishop trade | He wants to remove your best bishop.
+            Bg3 ? | | Do not take. If he takes on g3, your h-pawn takes back and your rook looks straight at h7. | h1h7
+             O-O | He castles | Normal. His king is home, and now you know where to aim.
+              Bd3 | | The second bishop aims at h7. | d3h7
+               Re8 | He prepares ...e5 | He wants to break free in the centre. Stop it.
+                Ne5 ? | | The London knight. It sits in the middle, blocks his ...e5, and sets a trap. | e5f7 d3h7
+                 Nxe5 | He takes the knight | One in three does this at 1300. It loses a piece.
+                  dxe5 ? | | The London fork: one pawn attacks the bishop and the knight. Remember this picture, it comes again and again. | e5d6 e5f6
+                   Bxe5 | He takes the pawn | The best he can do.
+                    Bxe5 | | You are a piece ahead for one pawn. Trade pieces and win. | e5f6
+                   Ne4 | The knight runs forward | One of the two hangs anyway.
+                    exd6 | | Take the bishop. Simple. | e5d6
+                 Bxe5 | He takes with the bishop | Better for him, but he gives away the bishop that guards his king.
+                  dxe5 | | Hit the knight. It has to leave the king's side. | e5f6
+                   Nd7 | The knight runs away | Look who is still defending his king: nobody.
+                    Nf3 | | Protect e5 and bring a new piece. Next: castle, and watch h7. | f3g5 d3h7
+                   Ne4 | The knight runs forward | It has no way back.
+                    Bxe4 ? | | Take it with the bishop, not with the knight. Then your queen goes to g4, and his king has no defenders left. | d3e4 d1g4
+                 Qc7 | He attacks the knight again | Three pieces look at e5.
+                  f4 | | Make the knight a rock. The pawn on f4 holds it there. Now your attack is easy: Qf3, O-O, and a rook to the f-file. | f4e5 d1f3
+               b6 | He wants ...Bb7 | A quiet plan.
+                Ne5 | | Take the strong square. If he takes with the knight, the London fork is there again. | e5c6
+                 Nxe5 | He takes the knight | The same mistake as before.
+                  dxe5 ? | | Fork. The bishop and the knight hang at the same time. | e5d6 e5f6
+                 Bb7 | He develops | He did not fall for it.
+                  f4 | | Hold the knight on e5. Then Qf3 and attack on the king's side. | f4e5 d1f3
+               c4 | He pushes past | He chases the bishop, but he stops attacking d4. Your centre is free now.
+                Bc2 | | Stay on the line to h7. | c2h7
+                 b5 | He runs on the queen's side | He attacks there. You answer in the middle.
+                  e4 ? | | When he closes one side, open the centre. Now your pieces wake up. | e4d5
+                 Re8 | He prepares ...e5 | You know the answer.
+                  Ne5 | | Sit in front of his pawn. | e5f7
+               cxd4 | He takes on d4 | He opens the e-file for you.
+                exd4 | | Always with the e-pawn. Your rook will go to e1 and your knight to e5. | f1e1 f3e5
+               Bxg3 | He trades now | This opens the h-file for you.
+                hxg3 | | A position you know, by another road. The plan is the same. | => d4 d5 Bf4 Nf6 e3 e6 Nf3 c5 c3 Nc6 Nbd2 Bd6 Bg3 Bxg3 hxg3 O-O Bd3
+               h6 | He protects h7 | It makes a hook you can attack later.
+                Ne5 | | The usual square. If he takes with the knight, it is the fork again. | e5d6
+             Bxg3 | He takes on g3 | Many players do. You are happy.
+              hxg3 | | Towards the centre, and the rook on h1 works without moving. | h1h7
+               O-O | He castles into it | His king walks to the open file.
+                Bd3 | | Bishop and rook both look at h7. | d3h7 h1h7
+                 h6 | He covers up | He has seen the danger.
+                  Ne5 | | The knight joins. Next g4 and g5, to open the line to his king. | g3g4 e5f7
+                 Re8 | He forgets his king | He plays in the centre.
+                  Ne5 ? | | The third piece arrives. Now Bxh7+ and Qh5 is a real threat. | d3h7 d1h5
+                 c4 | He pushes past | He chases the bishop.
+                  Bc2 | | It keeps looking at h7. Next: e4, or g4 and g5. | c2h7
+                 cxd4 | He takes on d4 | The e-file opens.
+                  exd4 | | Ne5 is next, with everything aimed at his king. | f3e5
+               cxd4 | He takes on d4 first | He opens the e-file.
+                exd4 | | Bd3 and Ne5 come next. | f1d3 f3e5
+           Be7 | He keeps his bishop at home | Careful. But e5 is not watched any more.
+            Bd3 | | Aim at h7. | d3h7
+             O-O | He castles | Now the plan starts.
+              Ne5 ? | | Nobody can chase this knight with a pawn without making holes. | e5c6 d3h7
+               Nxe5 | He takes the knight | Half of all 1300s do.
+                dxe5 ? | | Take with the pawn. The knight on f6, his best defender, must go. | e5f6
+                 Nd7 | The knight leaves | His king is alone now.
+                  Qh5 ? | | Mate is threatened on h7. He has to weaken himself. | h5h7 d3h7
+                   g6 | He blocks with the pawn | The best move.
+                    Qh6 | | Stay close. The dark squares around his king are yours. Knight to f3, then g5. | d2f3 f3g5
+                   h6 | He stops it with the other pawn | It looks safe, but it gives you a hook.
+                    Nf3 | | Bring one more attacker first. Then g4 and g5 use the hook to open the door to his king. | g2g4 g4g5
+                   f5 | He blocks the bishop | The bishop is shut, so open something else.
+                    g4 ? | | Hit the pawn that closes the line. | g4f5
+                 Ne4 | The knight jumps forward | It looks active. Count the pieces that hit e4.
+                  Nxe4 ? | | Take it. | d2e4
+                   dxe4 | He takes back | Now the pawn on e4 is alone.
+                    Bxe4 | | A free pawn, and both your bishops are open. | e4b7 e4h7
+                 Ne8 | The knight goes back | It defends, but it blocks his own rook.
+                  Qh5 | | Threaten mate on h7 and make him weaken his king. | h5h7
+               cxd4 | He takes on d4 | He opens the e-file.
+                exd4 | | Keep the knight on e5. Castle, then a rook to e1. | f1e1
+               c4 | He chases the bishop | The centre is fixed.
+                Bc2 | | Stay on the line to h7. Next f4, to hold the knight. | c2h7 f2f4
+             c4 | He chases the bishop | He stops attacking your wall.
+              Bc2 | | Stay on the line to h7. Now e4 or Ne5 follows. | c2h7 e3e4
+           Qb6 | He attacks b2 | The queen comes out to hit the pawn your bishop left behind.
+            Qb3 ? | | Do not fear the trade. If he takes, your a-pawn takes back and your rook gets an open file for free. | b3b6
+             Qxb3 | He trades queens | Common. The endgame is nice for you.
+              axb3 | | Doubled pawns, but your rook on a1 works already. Plan: take on c5, then b4 and b5. | a1a7 b3b4
+             c4 | He pushes past | He saves his queen from the trade.
+              Qc2 | | Go back. He closed the centre, so your plan is e4. | e3e4
+             cxd4 | He takes first | Change the queens on your terms.
+              Qxb6 | | Take now. His a-pawn takes back, and then you take on d4. | e3d4
+             Be7 | He just develops | No hurry.
+              Be2 | | Castle next. The queens can stay as they are. If he takes, you open your a-file. | e1g1
+           cxd4 | He takes on d4 | He releases the pressure.
+            exd4 | | With the e-pawn. Now you own the half-open e-file and the e5 square. | f3e5 e1e8
+             Bd6 | He offers a bishop trade | Same idea as always.
+              Bg3 | | And the same answer. | h1h7
+             Be7 | He develops quietly | e5 is free.
+              Bd3 | | Aim at h7. Castle, Re1, Ne5. | d3h7 f3e5
+           c4 | He pushes past | No more pressure on your wall.
+            b3 | | Hit the front pawn of his chain before he protects it with ...b5. | b3c4
+           a6 | He waits | He prepares ...b5 or ...c4.
+            Bd3 | | Just continue. Aim at h7, castle, Ne5. | d3h7 f3e5
+         cxd4 | He takes at once | It helps you.
+          exd4 | | Take with the e-pawn: open file, and a strong square on e5. | f3e5
+           Nc6 | He attacks d4 | It is well protected.
+            Nbd2 | | A position you know, by another road. The plan is the same. | => d4 d5 Bf4 Nf6 e3 e6 Nf3 c5 c3 Nc6 Nbd2 cxd4 exd4
+           Bd6 | He offers a bishop trade | You know this one.
+            Bg3 | | Let him take, if he wants to open your h-file. | h1h7
+           Be7 | He develops | Quiet.
+            Bd3 | | Aim at h7, castle, and use the e-file. | d3h7
+         c4 | He pushes past | Too early. Nothing attacks your centre now.
+          b3 ? | | Hit the chain at its front before it becomes strong. | b3c4
+           b5 | He protects it | Most players do. But the chain has a weak foot.
+            a4 ? | | Now hit the base. Both pawns cannot be held. | a4b5 b3c4
+           cxb3 | He takes | The chain is gone.
+            axb3 | | Your rook has an open file and you have more centre. | a1a7
+         Bd6 | He offers a bishop trade | You know the answer.
+          Bg3 | | Keep the bishop, and keep the h-file idea. | h1h7
+           Nc6 | He develops | Back to the main position.
+            Nbd2 | | A position you know, by another road. The plan is the same. | => d4 d5 Bf4 Nf6 e3 e6 Nf3 c5 c3 Nc6 Nbd2 Bd6 Bg3
+           Bxg3 | He takes at once | The h-file again.
+            hxg3 | | Nbd2, Bd3 and Ne5 follow. | h1h7
+           O-O | He castles | Now you know where his king is.
+            Bd3 | | Aim at h7. | d3h7
+         Qb6 | He attacks b2 | The question every London player gets.
+          Qb3 ? | | Protect b2 by offering a trade that is good for you. | b3b6
+           Qxb3 | He trades | You are happy.
+            axb3 | | The a-file is open for your rook. Next: b4 or taking on c5. | a1a7
+           c4 | He pushes past | The centre is closed.
+            Qc2 | | Step back. Now prepare e4. | e3e4
+           Nc6 | He protects the queen's square | He waits for you to take.
+            Nbd2 | | A position you know, by another road. The plan is the same. | => d4 d5 Bf4 Nf6 e3 e6 Nf3 c5 c3 Nc6 Nbd2 Qb6 Qb3
+       Bd6 | He offers a bishop trade | The most common move at your level.
+        Bg3 ? | | Do not take on d6: that helps him develop. Let him take, and get the h-file. | h1h7
+         Bxg3 | He takes | More than half do.
+          hxg3 | | Your rook is in the game and you have not moved it. | h1h7
+           O-O | He castles into it | The king walks to the open file.
+            Nbd2 | | Support e5 and e4. Bd3 comes next. | f1d3 f3e5
+             Nc6 | He blocks his own c-pawn | Now he cannot attack your wall with ...c5.
+              Bd3 | | Bishop and rook look at h7. | d3h7 h1h7
+               h6 | He covers up | He saw it.
+                Ne5 | | Take the middle. Then g4 and g5 open the line. | g3g4
+               Re8 | He prepares ...e5 | Stop it, and attack.
+                Ne5 ? | | It blocks the pawn and threatens Bxh7+ with Qh5. | d3h7 d1h5
+               e5 | He breaks in the centre | It looks good for him. Look at h7.
+                dxe5 ? | | Just take. If the knight goes to g4, Bxh7+ is crushing, because your rook stands behind it. | d3h7 h1h7
+               g6 | He closes the line to h7 | His dark squares are open now, and his bishop for them is gone.
+                Ne5 | | Take the middle. Your queen will look at h6 later. | e5g6 d1h5
+             b6 | He wants ...Bb7 | Slow.
+              Ne5 | | Take the strong square while he is busy. f4 next. | f2f4
+             Nbd7 | He develops and covers e5 | Solid.
+              Ne5 | | Go there anyway. If he takes, your pawn takes back and hits f6. | e5d7
+             h6 | He covers h7 | He saw the danger.
+              Ne5 | | First the strong square, then Bd3, then g4 and g5. | f1d3 g3g4
+           Nc6 | He develops | He blocks his c-pawn.
+            Nbd2 | | Ready for Bd3 and Ne5. | f1d3 f3e5
+             O-O | He castles | The king goes to the open file.
+              Bd3 | | Bishop and rook look at h7. | => d4 d5 Bf4 Nf6 e3 e6 Nf3 Bd6 Bg3 Bxg3 hxg3 O-O Nbd2 Nc6 Bd3
+             Bd7 | He finishes his development | Solid and passive.
+              Bd3 | | Aim at h7. Ne5 is next. | d3h7
+           Ne4 | He jumps in | One piece alone cannot hurt you.
+            Nbd2 | | Ask the knight a question. | d2e4
+           h6 | He covers h7 early | He has not decided where his king goes.
+            Nbd2 | | Continue: Bd3, Ne5. | f1d3 f3e5
+         O-O | He castles | Let us aim.
+          Bd3 | | At h7, of course. | d3h7
+           Nc6 | He blocks his c-pawn | There will be no ...c5.
+            Nbd2 | | Support e5 and e4. | f3e5
+             Bxg3 | He trades now | The h-file opens.
+              hxg3 | | A position you know, by another road. The plan is the same. | => d4 d5 Bf4 Nf6 e3 e6 Nf3 Bd6 Bg3 Bxg3 hxg3 O-O Nbd2 Nc6 Bd3
+             Re8 | He prepares ...e5 | Stop it.
+              Ne5 | | And now ...Nxe5 loses a piece to the London fork. | e5d7
+             Nb4 | He chases your bishop | He wants the bishop that looks at h7.
+              Be2 | | Step back and keep it. Next c3 sends his knight home, and you have won time. | c2c3
+           c5 | He hits d4 | The best plan.
+            c3 | | Complete the wall. | c3d4
+             Nc6 | He develops | The main position again.
+              Nbd2 | | A position you know, by another road. The plan is the same. | => d4 d5 Bf4 Nf6 e3 e6 Nf3 c5 c3 Nc6 Nbd2 Bd6 Bg3 O-O Bd3
+             c4 | He chases the bishop | Half of all 1300s do. Your centre is free now.
+              Bc2 | | Stay on the line to h7. Next Nbd2 and e4. | c2h7 e3e4
+             cxd4 | He takes | The e-file opens.
+              exd4 | | Castle, Re1, Ne5. | f3e5
+           Re8 | He prepares ...e5 | Not so fast.
+            Ne5 | | Sit in front of his pawn. | e5f7
+           Bxg3 | He trades now | The h-file opens with his king on it.
+            hxg3 | | Nbd2 and Ne5 come next. | h1h7
+         Ne4 | He attacks your bishop | He wants the bishop for the knight.
+          Nbd2 | | Develop and attack his knight. If he takes on g3, the h-file opens. | d2e4
+           Nxg3 | He takes the bishop | You lose a bishop and win a file.
+            hxg3 | | Castle on the queen's side later. Your rook on h1 is already attacking. | h1h7
+           Bxg3 | He trades first | The h-file opens.
+            hxg3 | | His knight on e4 is attacked, and your rook is awake. | d2e4 h1h7
+       Nc6 | He blocks his own c-pawn | Without ...c5 he has no way to attack your centre.
+        Nbd2 | | Support e4 and e5, and take the sting out of a check on b4. | e3e4 f3e5
+         Bd6 | He offers a bishop trade | The same picture.
+          Bg3 | | The same answer. | h1h7
+         Be7 | He develops | Passive.
+          Bd3 | | Aim at h7. c3 next, so that a knight on b4 is never a problem. | d3h7
+         Bb4 | He pins nothing | Your queen is not behind the knight in danger.
+          c3 | | Chase the bishop and complete your wall. | c3b4
+       Be7 | He develops quietly | He does not fight for e5.
+        Bd3 | | The best line for the bishop. | d3h7
+         O-O | He castles | Good for both.
+          Nbd2 | | Support e5 and e4. | f3e5
+           c5 | He hits d4 | Late, but good.
+            c3 | | Complete the wall, and keep a home for the bishop on c2. | c3d4
+             Nc6 | He attacks d4 again | A known position.
+              Ne5 | | Nobody can chase this knight with a pawn without making holes. | => d4 d5 Bf4 Nf6 e3 e6 Nf3 c5 c3 Nc6 Nbd2 Be7 Bd3 O-O Ne5
+             c4 | He chases the bishop | The pressure on d4 is gone.
+              Bc2 | | Stay on the line to h7. Then e4 or Ne5. | c2h7 e3e4
+             cxd4 | He takes | The e-file opens.
+              exd4 | | Re1 and Ne5 come next. | f3e5
+           Nc6 | He blocks his c-pawn | He cannot hit your centre.
+            c3 | | Stop ...Nb4 and complete the wall. Next: e4. | e3e4
+           Nbd7 | He covers e5 | Solid.
+            c3 | | No hurry. Castle and play e4 when you are ready. | e3e4
+           b6 | He wants ...Bb7 | Slow.
+            Ne5 | | Take the square while you can. | e5c6
+         Nc6 | He blocks his c-pawn | Passive.
+          Nbd2 | | A position you know, by another road. The plan is the same. | => d4 d5 Bf4 Nf6 e3 e6 Nf3 Nc6 Nbd2 Be7 Bd3
+       Bb4+ | He gives a check | It only helps you.
+        c3 ? | | You wanted this move anyway, and it wins time. | c3b4
+         Ba5 | The bishop goes to the edge | It does nothing there.
+          Bd3 | | You are two moves ahead. Castle, Nbd2, e4. | d3h7 e3e4
+         Bd6 | The bishop comes back | He spent two moves to offer a trade.
+          Bg3 | | The same answer, one move up. | h1h7
+         Be7 | The bishop goes home | You got c3 for free.
+          Bd3 | | Aim at h7. | d3h7
+     Nc6 | He blocks his own c-pawn | The favourite move at your level. Without ...c5 he cannot attack your wall.
+      Nf3 | | Cover e5 so that he cannot push there. | f3e5
+       Bg4 | He pins the knight | The most common idea.
+        h3 | | Ask the bishop at once. | h3g4
+         Bxf3 | He takes the knight | He gives you the two bishops.
+          Qxf3 | | The queen stands well here, and you have two bishops against a bishop and a knight. | f3d5
+           e6 | He closes the centre | Solid.
+            c3 | | The wall again. Then Nd2, Bd3 and castle. | f1d3
+           Ne4 | He threatens nothing | The knight has no friends there.
+            Bd3 | | Develop and attack it. | d3e4
+         Bh5 | He keeps the pin | Now it can be chased, but not yet.
+          Be2 | | Break the pin calmly. Castle, then c4. | e2f3 c2c4
+       e6 | He builds his wall | His bishop on c8 is locked in, and his c-pawn is stuck.
+        Nbd2 | | Support e4 and e5, and take the sting out of a check on b4. | => d4 d5 Bf4 Nf6 e3 e6 Nf3 Nc6 Nbd2
+       Bf5 | He brings the bishop out | But his c-knight can be pinned now.
+        Bb5 ? | | Pin it. The idea is simple: Ne5, with two attackers on c6. | b5c6 f3e5
+         Qd7 | He protects with the queen | He walks into the next move.
+          Ne5 ? | | It hits the queen and the pinned knight together. | e5d7 e5c6
+         e6 | He develops | He forgets c6.
+          Ne5 ? | | Two attackers on c6. | e5c6 b5c6
+         a6 | He asks the bishop | Good question, but there is an answer.
+          Bxc6+ | | Take. His pawns on the c-file are broken for the whole game. | b5c6
+           bxc6 | He takes back | Look at his pawns.
+            c4 | | Attack the broken pawns. | c4d5
+     Bf5 | He copies your bishop | Fair. But nobody protects b7 now.
+      c4 ? | | When his bishop leaves c8, play c4 and then Qb3. This is the one time you do not play c3. | d1b3 c4d5
+       e6 | He protects d5 | Normal.
+        Nc3 | | More pressure on d5, and Qb3 comes. | c3d5 d1b3
+         Bb4 | He pins your knight | Good move.
+          Nf3 | | Develop. Be2 and castle next. | f1e2
+         c6 | He protects d5 once more | b7 is still weak.
+          Qb3 ? | | Now b7 hangs. | b3b7
+           b6 | He moves the pawn away | His c6 pawn is weak now.
+            Nf3 | | Develop and keep looking at d5 and c6. | c4d5
+           Qb6 | He offers a trade | Here comes the trick.
+            c5 ? | | Hit the queen. If he trades, your a-pawn takes back and b4-b5 comes by itself. | c5b6
+             Qxb3 | He trades | He has nothing better.
+              axb3 | | Play b4 and b5 next. Your rook on a1 pushes from behind. This is a great endgame. | b3b4 a1a7
+           Qc8 | The queen babysits a pawn | Passive but safe.
+            Nf3 | | His queen is stuck on guard. Just develop. | f1e2
+         Bd6 | He offers a bishop trade | Here it is fine to take.
+          Bxd6 | | Take, because his d5 pawn is the target and this bishop helped to protect it. | c4d5
+         Nc6 | He blocks his c-pawn | d5 has one pawn less to lean on.
+          Nf3 | | Develop. Your c-pawn can go to c5 and take space. | c4c5
+       c6 | He protects d5 | Solid.
+        Nc3 | | Then Qb3 against b7. | d1b3
+       dxc4 | He takes | He gives up the centre.
+        Bxc4 | | You have the better centre and easy moves. | c4f7
+     Bg4 | He attacks your queen | But nothing is pinned.
+      Be2 | | Offer a trade. | e2g4
+       Bxe2 | He trades | Fine for you.
+        Nxe2 | | Castle, Nd2 and c4. | e1g1 c2c4
+       Bf5 | He changes his mind | He lost a move.
+        Nf3 | | Castle and play c4. | e1g1 c2c4
+     g6 | He goes to g7 with the bishop | A solid set-up.
+      Nf3 | | Cover e5. | f3e5
+       Bg7 | He develops | Now your bishop needs a hiding place.
+        h3 | | The hiding place. | => d4 Nf6 Bf4 g6 Nf3 Bg7 e3 d5 h3
+     c6 | He protects d5 | Slow and solid.
+      Nf3 | | Cover e5 first. | f3e5
+       Bg4 | He pins the knight | You know what to do.
+        h3 | | Ask the bishop. | h3g4
+       Bf5 | He brings the bishop out | b7 is alone again.
+        c4 | | The bishop left, so c4 and Qb3. | d1b3
+       e6 | He locks his own bishop in | A solid wall.
+        Nbd2 | | Bd3 and Ne5 come next. | f1d3 f3e5
+       Nbd7 | He covers e5 | He wants ...e5 or ...Nh5.
+        h3 | | Give the bishop a hiding place on h2. | f4h2
+     a6 | A waiting move | He wants to stop Bb5.
+      Nf3 | | Just continue your set-up. | f1d3
+     Nh5 | He chases your bishop | The idea is right, the moment is wrong. What did e3 open?
+      Qxh5 ? | | Before you save your bishop, look for what hangs. e3 opened the line from your queen to h5, and nobody protects the knight. Always ask the first question first. | d1h5
+     c5 | He hits d4 early | Good.
+      c3 | | Complete the wall. | c3d4
+       Nc6 | He attacks d4 again | It holds.
+        Nf3 | | One more protector. | f3d4
+         e6 | He builds his wall | The main position.
+          Nbd2 | | The knight goes to d2, not c3: the pawn stands there. From here it helps e4 and e5. | => d4 d5 Bf4 Nf6 e3 e6 Nf3 c5 c3 Nc6 Nbd2
+         Bf5 | He brings the bishop out | b7 is not protected.
+          dxc5 | | Here you can keep this pawn: b4 comes next and holds it. He has to work to win it back. | b2b4 b4c5
+         Bg4 | He pins the knight | It attacks d4 a little.
+          Nbd2 | | Protect the knight with the knight. Then h3 or Qb3. | d2f3 d1b3
+         cxd4 | He takes | Open file for you.
+          exd4 | | A position you know, by another road. The plan is the same. | => d4 d5 Bf4 c5 e3 cxd4 exd4 Nc6 c3 Nf6 Nf3
+         Qb6 | He attacks b2 | You know this one.
+          Qb3 | | Offer the trade. Your a-file opens if he takes. | b3b6
+       e6 | He builds his wall | A known position.
+        Nf3 | | A position you know, by another road. The plan is the same. | => d4 d5 Bf4 Nf6 e3 e6 Nf3 c5 c3
+       cxd4 | He takes early | It gives you the e-file.
+        exd4 | | With the e-pawn. | f3e5
+         Nc6 | He attacks d4 | No problem.
+          Nf3 | | Cover e5 and d4. | => d4 d5 Bf4 c5 e3 cxd4 exd4 Nc6 c3 Nf6 Nf3
+         e6 | He builds his wall | Known.
+          Nf3 | | A position you know, by another road. The plan is the same. | => d4 d5 Bf4 Nf6 e3 e6 Nf3 c5 c3 cxd4 exd4
+         Bf5 | He brings the bishop out | b7 again.
+          Nf3 | | Develop. Qb3 comes next. | d1b3
+       Qb6 | He attacks b2 | You know this one.
+        Qb3 | | Offer the trade. | b3b6
+       c4 | He pushes past | No more pressure on d4.
+        Nf3 | | Develop, then break his chain with b3. | b2b3
+   Nc6 | He blocks his own c-pawn | One in three plays this at 1300. It is natural, but he can no longer attack your centre with ...c5.
+    e3 | | Your usual wall. | f1d3
+     Nf6 | He develops | The normal position.
+      Nf3 | | Cover e5 so that he cannot push there. | => d4 d5 Bf4 Nf6 e3 Nc6 Nf3
+     Bf5 | He copies your bishop | Watch the jump to b4.
+      Nf3 | | Cover e5. | f3e5
+       Nb4 | He threatens c2 | A fork on c2 would win your rook. Do not panic. Look for a check.
+        Bb5+ ? | | A check with a purpose: the bishop is going to a4, where it protects c2. | b5e8 b5a4
+         c6 | He blocks | He also attacks the bishop.
+          Ba4 | | c2 is safe. Next comes a3, and his knight must run away. | a4c2 a2a3
+           b5 | He chases again | He weakens his own pawns.
+            Bb3 | | Still protecting c2. Now a3 and c3, and his pawns are full of holes. | b3c2 a2a3
+           Qa5 | He threatens a check by moving the knight | It looks dangerous.
+            Nc3 ? | | Close the line and protect the bishop. Not c3: then the knight jumps with check and you lose the bishop. Next, a3 hits the knight. | c3a4 a2a3
+           e6 | He protects nothing urgent | The knight is in trouble.
+            a3 | | Away with it. | a3b4
+       e6 | He develops | c6 can be pinned.
+        Bb5 | | Pin the knight, then Ne5. | b5c6 f3e5
+       Nf6 | He develops | The same idea as before.
+        Bb5 | | Pin it. The idea is simple: Ne5, with two attackers on c6. | => d4 d5 Bf4 Nf6 e3 Nc6 Nf3 Bf5 Bb5
+     e6 | He locks in his bishop | Both his bishop on c8 and his c-pawn are stuck.
+      Nf3 | | Your usual set-up. | f3e5
+       Nf6 | He develops | The usual position.
+        Nbd2 | | Support e4 and e5, and take the sting out of a check on b4. | => d4 d5 Bf4 Nf6 e3 e6 Nf3 Nc6 Nbd2
+       Bd6 | He offers a bishop trade | You know the answer.
+        Bg3 | | Keep the h-file idea. | h1h7
+       Bb4+ | He gives a check | It helps you.
+        c3 | | The move you wanted, with a free tempo. | c3b4
+     f6 | He wants ...e5 | It weakens his king.
+      Nf3 | | Cover e5. | f3e5
+       e5 | He pushes anyway | He offers a pawn.
+        dxe5 | | Take. | f3e5
+         fxe5 | He takes back | The knight and the bishop both hit e5.
+          Nxe5 ? | | A free pawn. If he takes your knight, your bishop takes back and stands like a king in the centre. | f4e5
+       g5 | He chases the bishop | His king gets airy.
+        Bg3 | | Step back. Next h4, to open his king's side. | h2h4
+       Bg4 | He pins the knight | He wants ...e5.
+        Be2 | | Break the pin. | e2f3
+     a6 | He stops Bb5 | Slow.
+      Nf3 | | Continue as always. Bd3, castle, c4. | f1d3
+   e6 | He locks in his bishop | Solid.
+    e3 | | The wall. | f1d3
+     Nf6 | He develops | The main road.
+      Nf3 | | Everything to its usual square. The knight is already dreaming of e5. | => d4 d5 Bf4 Nf6 e3 e6 Nf3
+     Bd6 | He offers a trade early | The same idea.
+      Bg3 | | The same answer: let him open your h-file. | h1h7
+       Bxg3 | He takes | Most do.
+        hxg3 | | The rook is awake. Nf3, Bd3 and Ne5 follow. | h1h7
+       Nf6 | He develops | Back on the main road.
+        Nf3 | | A position you know, by another road. The plan is the same. | => d4 d5 Bf4 Nf6 e3 e6 Nf3 Bd6 Bg3
+     c5 | He hits d4 | The best plan.
+      c3 | | Complete the wall. | c3d4
+       Nc6 | He attacks again | It holds.
+        Nf3 | | Nbd2 and Bd3 are next. | b1d2 f1d3
+         Nf6 | He develops | The main position.
+          Nbd2 | | The knight goes to d2, not c3: the pawn stands there. From here it helps e4 and e5. | => d4 d5 Bf4 Nf6 e3 e6 Nf3 c5 c3 Nc6 Nbd2
+         Qb6 | He attacks b2 | You know this one.
+          Qb3 | | Offer the trade. | b3b6
+       c4 | He pushes past | No pressure on d4 now.
+        b3 | | Hit the chain at once. | b3c4
+       cxd4 | He takes | It helps you.
+        exd4 | | The e-file is yours. | f3e5
+       Nf6 | He develops | Known.
+        Nf3 | | A position you know, by another road. The plan is the same. | => d4 d5 Bf4 Nf6 e3 e6 Nf3 c5 c3
+     Nc6 | He blocks his c-pawn | Passive.
+      Nf3 | | Your usual set-up. | => d4 d5 Bf4 Nc6 e3 e6 Nf3
+   Bf5 | He copies your bishop | But b7 loses its guard.
+    e3 | | First the usual move. | f1d3
+     e6 | He builds his wall | Now punish the bishop's trip.
+      c4 ? | | The bishop left c8, so c4 and Qb3. | d1b3 c4d5
+       c6 | He protects d5 | b7 is still soft.
+        Nc3 | | Develop with pressure on d5. | c3d5 d1b3
+         Nf6 | He develops | You know what is next.
+          Qb3 | | Now b7 hangs. | => d4 d5 Bf4 Nf6 e3 Bf5 c4 e6 Nc3 c6 Qb3
+         Bb4 | He pins the knight | The bishop is not protected there.
+          Qb3 | | Attack the bishop and b7 together. | b3b4 b3b7
+         Nd7 | He develops | He leaves b7 alone.
+          Qb3 | | Hit it. | b3b7
+         Bd6 | He offers a bishop trade | Take it here.
+          Bxd6 | | Then Qb3 and Nf3. | d1b3
+       Bb4+ | He gives a check | Develop with it.
+        Nc3 | | The natural block. | c3d5
+         Bxc3+ | He takes | He gives you the two bishops.
+          bxc3 | | A big centre, and an open b-file against b7. | a1b1 d1b3
+         Nf6 | He develops | Good.
+          Nf3 | | Develop. Be2 and castle next. | => d4 d5 Bf4 Nf6 e3 Bf5 c4 e6 Nc3 Bb4 Nf3
+       Nf6 | He develops | Known.
+        Nc3 | | More pressure on d5, and Qb3 comes. | => d4 d5 Bf4 Nf6 e3 Bf5 c4 e6 Nc3
+       dxc4 | He gives up the centre | Thank you.
+        Bxc4 | | Easy play: Nf3, castle, and push e4 one day. | g1f3
+     Nc6 | He blocks his c-pawn | The knight may jump to b4.
+      Nf3 | | Cover e5. | => d4 d5 Bf4 Nc6 e3 Bf5 Nf3
+     Nf6 | He develops | Known.
+      c4 | | When his bishop leaves c8, play c4 and then Qb3. This is the one time you do not play c3. | => d4 d5 Bf4 Nf6 e3 Bf5 c4
+   c6 | He protects d5 | Solid and slow.
+    e3 | | The usual move. | f1d3
+     Nf6 | He develops | Known.
+      Nf3 | | Cover e5 first. | => d4 d5 Bf4 Nf6 e3 c6 Nf3
+     Bf5 | He brings the bishop out | Again b7 is alone.
+      c4 | | You know why: Qb3. | d1b3
+     e6 | He locks himself in | Solid.
+      Nf3 | | Bd3, Nbd2, Ne5. The normal plan. | f1d3 f3e5
+   c5 | He attacks at once | Brave.
+    e3 | | Protect d4 and keep calm. | e3d4
+     Nc6 | He attacks d4 again | Natural.
+      c3 | | The wall. | c3d4
+       Nf6 | He develops | Known.
+        Nf3 | | One more protector. | => d4 d5 Bf4 Nf6 e3 c5 c3 Nc6 Nf3
+       e6 | He builds his wall | Known.
+        Nf3 | | Nbd2 and Bd3 are next. | => d4 d5 Bf4 e6 e3 c5 c3 Nc6 Nf3
+       Bf5 | He brings the bishop out | b7 again.
+        Nf3 | | Develop first. Qb3 is next. | d1b3
+       cxd4 | He takes | It opens your e-file.
+        exd4 | | A position you know, by another road. The plan is the same. | => d4 d5 Bf4 c5 e3 cxd4 exd4 Nc6 c3
+       Qb6 | He attacks b2 | You know this one.
+        Qb3 | | Offer the trade. | b3b6
+     cxd4 | He takes | The structure changes a little.
+      exd4 | | You have the e-file and e5. He has the c-file. | f3e5
+       Nc6 | He attacks d4 | Natural.
+        c3 | | Hold it. | c3d4
+         Nf6 | He develops | Normal.
+          Nf3 | | Cover e5 and d4. | f3e5
+           Bg4 | He pins the knight | And b7 loses its guard.
+            Qb3 ? | | His bishop left c8. You know what that means. | b3b7
+           e6 | He builds his wall | Known.
+            Nbd2 | | A position you know, by another road. The plan is the same. | => d4 d5 Bf4 Nf6 e3 e6 Nf3 c5 c3 Nc6 Nbd2 cxd4 exd4
+           Bf5 | He brings the bishop out | b7 again.
+            Qb3 ? | | Every time that bishop leaves, look at b7. | b3b7 b3d5
+         Bf5 | He brings the bishop out | b7 again.
+          Nf3 | | Develop, then Qb3. | d1b3
+         e6 | He builds his wall | Solid.
+          Nf3 | | Bd3, castle, Re1, Ne5. | f1d3 f3e5
+       Nf6 | He develops | Normal.
+        c3 | | A position you know, by another road. The plan is the same. | => d4 d5 Bf4 Nf6 e3 c5 c3 cxd4 exd4
+     e6 | He builds his wall | Known.
+      c3 | | Complete the wall. | => d4 d5 Bf4 e6 e3 c5 c3
+     Nf6 | He develops | Known.
+      c3 | | Complete the wall. | => d4 d5 Bf4 Nf6 e3 c5 c3
+     Qb6 | He attacks b2 | This time there is something better than Qb3.
+      Nc3 ? | | Leave the pawn. The knight wants d5 and b5, and both squares hurt him. | c3d5 c3b5
+       Qxb2 | He takes the pawn | Two out of three do. Now punish it.
+        Nxd5 ? | | It threatens Nc7+, which wins the rook. His queen is alone and far from home. | d5c7
+         Na6 | He guards c7 | The only sensible defence.
+          Bxa6 ? | | Remove the guard. Only this knight protected c7. | f1a6 d5c7
+           bxa6 | He takes back | And nobody guards c7.
+            Nc7+ ? | | The fork: king and rook. | c7e8 c7a8
+         cxd4 | He takes a pawn | He missed the threat, or hopes.
+          Bb5+ ? | | First a check. Every move comes with a threat now. | b5e8 d5c7
+         e6 | He attacks the knight | Too late.
+          Nc7+ ? | | The fork: king and rook. | c7e8 c7a8
+       e6 | He protects d5 | Careful, but c7 is soft.
+        Nb5 ? | | Threatens Nc7+. | b5c7
+         Na6 | He guards c7 | Forced.
+          Nf3 | | Develop. His knight on a6 is badly placed. | f1e2
+       cxd4 | He takes | He looks at b2 next.
+        Bb5+ ? | | A check first. His answer decides. | b5e8
+         Bd7 | He blocks with the bishop | Six out of ten do.
+          Nxd5 ? | | The queen is attacked and Nc7+ is in the air. | d5b6 d5c7
+         Nc6 | He blocks with the knight | The same answer.
+          Nxd5 ? | | Hit the queen. Nc7+ comes next. | d5b6 d5c7
+         Kd8 | He steps aside | The best, but his king cannot castle now.
+          exd4 | | Take back. His king is stuck in the middle. | f4b8
+       Nf6 | He develops | He protects d5.
+        Nb5 | | Nc7+ is the threat. | b5c7
+     c4 | He pushes past | Too early.
+      b3 | | Hit the chain at once. | b3c4
+ Nf6 | He waits with the d-pawn | He can still choose his set-up. You do not care.
+  Bf4 | | The same move. That is the beauty of the London. | f4c7
+   g6 | The King's Indian set-up | His bishop goes to g7 and his king behind it. His whole plan is one move: ...e5. Here we play like Bellon against Tal: stop ...e5, take space, and let the tactics come.
+    Nf3 | | Cover e5 from the start. | f3e5
+     Bg7 | He develops | The bishop looks at your centre.
+      e3 | | Solid. Do not play e4 here: his pieces want a target. | e3d4
+       O-O | He castles | The usual move.
+        h3 | | A small move with a big point: after ...Nh5 your bishop hides on h2 and never gets traded. | f4h2
+         d6 | He prepares ...e5 | The main line.
+          c4 ? | | Against this set-up the c-pawn goes two steps. He has no pawn on d5, so take space. | c4d5
+           Nbd7 | He prepares ...e5 again | The main move.
+            Nc3 | | The knight now has a free square, because the pawn went to c4. This is the position Bellon wanted. | c3d5
+             c5 | He changes plan | He hits d4 from the side.
+              Be2 | | Develop and castle. Your centre is strong enough. | e1g1
+               cxd4 | He takes | The e-file opens.
+                exd4 | | Castle, Re1 and Qd2. You have more space. | e1g1
+               b6 | He develops slowly | Good.
+                O-O | | Now d5 is possible whenever you want to close his bishop out. | d4d5
+             Re8 | He prepares ...e5 | He wants it badly.
+              Be2 | | Let him. It does not work yet. | e1g1
+               e5 | He plays it | Most do. Now be exact.
+                dxe5 ? | | Take, and count the pieces that look at e5. | f3e5 f4e5
+                 dxe5 | He takes back | The d-file is open.
+                  Nxe5 ? | | You win a pawn, if you know the next move. | f4e5
+                   Nxe5 | He takes your knight | Stop! If you take back now, he takes your queen first. What comes before?
+                    Qxd8 ? | | First the queens. This small step in between wins the game. | d1d8
+                     Rxd8 | He takes back | Now collect.
+                      Bxe5 | | A clean extra pawn, and the bishop you kept is the star. | e5g7
+                   Nh5 | He finds the best move | It attacks your bishop, and e5 is pinned down.
+                    Bxh5 ? | | Remove the attacker. | h5e8
+                     Nxe5 | He takes the knight | And the same step in between.
+                      Qxd8 | | Queens first. Then Be2. Your pieces are safe and you are fine. | h5e2
+                     gxh5 | He takes the bishop | And forgets his own knight.
+                      Nxd7 ? | | It is free. His king's side is broken too. | e5d7 d1h5
+                     Bxe5 | He takes with the bishop | Then you take his.
+                      Bxe5 | | Two bishops, and he has to win one back. After ...Nxe5, queens first, then Be2. | d1d8 h5e2
+                 Nxe5 | He takes with the knight | Now it is easier.
+                  Nxe5 ? | | Trade knights. | e5d7
+                   dxe5 | He takes back | The pawn is pinned to nothing, but the queens come off.
+                    Qxd8 ? | | Queens first, then the pawn. | d1d8
+                     Rxd8 | He takes back | And now?
+                      Bxe5 | | A free pawn. | e5g7
+             b6 | He develops the other bishop | Calm.
+              Be2 | | Castle next. | e1g1
+               Bb7 | He finishes his development | Equal numbers, but you have more space.
+                O-O | | Your king is safe. Now choose a side to play on. | d1c2
+                 c5 | He hits d4 | The right idea.
+                  d5 ? | | Close the door in front of his bishop on b7. It bites on your pawn now. | d5c6
+                 Re8 | He prepares ...e5 | You know this.
+                  Qc2 | | Connect the rooks. If ...e5, you take, and a rook comes to d1. | a1d1
+               c5 | He hits d4 | Known.
+                O-O | | Now d5 is possible whenever you want to close his bishop out. | => d4 Nf6 Bf4 g6 Nf3 Bg7 e3 O-O h3 d6 c4 Nbd7 Nc3 c5 Be2 b6 O-O
+             e5 | He plays it at once | Too early.
+              dxe5 ? | | Take and count. | f3e5
+               dxe5 | He takes back | e5 is attacked twice.
+                Nxe5 ? | | Win the pawn. | f4e5
+                 Nxe5 | He takes the knight | Careful: the queens face each other.
+                  Qxd8 ? | | Queens first! | d1d8
+                   Rxd8 | He takes back | Now collect.
+                    Bxe5 | | A healthy extra pawn. | e5f6
+                 Re8 | He wants the pawn back | The knight is pinned to nothing. Keep it simple.
+                  Nd3 | | Step back. You are a pawn up. Be2 and castle. | f1e2
+                 Nh5 | He attacks the bishop | The queens face each other, so be careful.
+                  Nxd7 ? | | Trade first, and your bishop gets time to hide. | e5d7
+                   Bxd7 | He takes back | Now the bishop.
+                    Bh2 | | That is what h3 was for. You are a pawn up. | h3h2
+                   Nxf4 | He takes your bishop | He forgets the rook.
+                    Nxf8 ? | | Your knight takes a whole rook. His knight on f4 hangs too. | d7f8 e3f4
+             c6 | He makes room for the queen | A little slow.
+              Be2 | | Castle next. | e1g1
+               Re8 | He prepares ...e5 | Again.
+                O-O | | Let him come. Your pieces already count on e5. | f3e5
+                 e5 | He plays it | Same story.
+                  dxe5 ? | | Take and win a pawn. | f3e5
+                   dxe5 | He takes back | You know it now.
+                    Nxe5 ? | | And after ...Nxe5, queens first. | d1d8
+               e5 | He plays it now | It loses a pawn.
+                dxe5 ? | | Take. | f3e5
+                 dxe5 | He takes back | Count again.
+                  Nxe5 ? | | And after ...Nxe5, queens first. | d1d8
+               Qc7 | The queen supports ...e5 | Now it is a real threat.
+                O-O | | King first. | f1e1
+                 e5 | He plays it | This time the queen helps him.
+                  Bh2 ? | | Do not take. Step back: your bishop now looks through e5 at his queen on c7. | h2c7
+                 Re8 | One more piece for ...e5 | Now move the bishop before he plays it.
+                  Bh2 | | Out of reach, and still looking through e5 at his queen. | h2c7
+               b6 | He develops the bishop | Slow.
+                O-O | | You are better already. | d1c2
+                 Bb7 | He finishes | His bishop looks at his own pawn.
+                  Bh2 | | Bellon's move. Now b4 and c5 take the whole queen's side. | b2b4 c4c5
+               a6 | He wants ...b5 | He changes sides.
+                O-O | | Castle and answer ...b5 with a4. | a2a4
+             Nh5 | He chases the bishop | This is why you played h3.
+              Bh2 ? | | The bishop hides and keeps looking at e5. | h2e5
+               e5 | He plays it | Now it works for him, but his knight is on the edge.
+                Be2 | | Look at h5 and castle. | e2h5
+           c5 | He hits d4 | Another good plan.
+            Nc3 | | Develop. | c3d5
+             cxd4 | He takes | The e-file opens.
+              exd4 | | Space and open lines. | f1e1
+               Nc6 | He attacks d4 | It is protected.
+                Be2 | | Castle next. If ...d5, the game opens when you are ready. | e1g1
+             Nc6 | He adds pressure | d4 holds.
+              Be2 | | Castle. | e1g1
+           Nc6 | He develops here | He still wants ...e5.
+            Nc3 | | Develop and count e5. | c3d5
+             e5 | He plays it | Count.
+              dxe5 ? | | Take. | f3e5
+               dxe5 | He takes back | The queens face each other.
+                Qxd8 ? | | Queens first. | d1d8
+                 Rxd8 | He takes back | Now collect.
+                  Nxe5 | | A pawn up in a quiet endgame. | e5c6
+               Nxe5 | He takes with the knight | The same medicine.
+                Nxe5 | | Trade. | e5g6
+                 dxe5 | He takes back | And?
+                  Qxd8 ? | | Queens first, then Bxe5. | d1d8 f4e5
+             Re8 | He prepares ...e5 | One more piece.
+              Be2 | | Develop and castle. | e1g1
+             Bf5 | He brings the bishop out | It stands in front of your pawns.
+              g4 ? | | Chase it. You have h3 already, and he has to lose time. | g4f5
+           Re8 | He prepares ...e5 | Early.
+            Nc3 | | Develop. | c3d5
+             e5 | He plays it | Too early.
+              dxe5 ? | | Take. | f3e5
+               dxe5 | He takes back | What first?
+                Qxd8 ? | | Queens first. | d1d8
+                 Rxd8 | He takes back | And now?
+                  Bxe5 | | A clean extra pawn. | e5f6
+             Nbd7 | He adds a piece | A known position.
+              Be2 | | Let him. It does not work yet. | => d4 Nf6 Bf4 g6 Nf3 Bg7 e3 O-O h3 d6 c4 Nbd7 Nc3 Re8 Be2
+         d5 | He takes the centre | A different game: now c3 is right again.
+          Be2 | | Castle next. | e1g1
+           Nc6 | He blocks his c-pawn | No ...c5 now.
+            O-O | | c4 comes next, because he cannot answer with his own c-pawn. | c2c4
+           c5 | He hits d4 | The best.
+            c3 | | The wall. | c3d4
+             Nc6 | He attacks again | It holds.
+              O-O | | Nbd2 and Ne5 are next. | b1d2 f3e5
+             cxd4 | He takes | Open file for you.
+              exd4 | | Castle, Re1, Nbd2. | e1g1
+             c4 | He pushes past | No pressure on d4 any more.
+              b3 | | Hit the chain at once. | b3c4
+           Bf5 | He develops the bishop | b7 is alone.
+            O-O | | Castle, then c4 and Qb3. | c2c4 d1b3
+           Nbd7 | He supports ...c5 | Solid.
+            O-O | | Then Nbd2 and c4. | c2c4
+         Nc6 | He develops | He wants ...d6 and ...e5.
+          Be2 | | Castle and watch e5. | e1g1
+         c5 | He hits d4 | Early and good.
+          c3 | | Here the small step is right: the long diagonal is open. | c3d4
+       d6 | He prepares ...e5 | The same plan.
+        h3 | | The hiding place first. | f4h2
+         O-O | He castles | The main position.
+          c4 | | Against this set-up the c-pawn goes two steps. He has no pawn on d5, so take space. | => d4 Nf6 Bf4 g6 Nf3 Bg7 e3 O-O h3 d6 c4
+         Nbd7 | He adds a piece | He wants ...e5.
+          c4 | | Take space. | c4d5
+         Nc6 | He adds a piece | He wants ...e5.
+          c4 | | Take space. Nc3 is next. | b1c3
+       d5 | He takes the centre | Solid.
+        h3 | | The hiding place. | f4h2
+         O-O | He castles | Known.
+          Be2 | | Castle next. | => d4 Nf6 Bf4 g6 Nf3 Bg7 e3 O-O h3 d5 Be2
+         Nc6 | He blocks his c-pawn | Passive.
+          Be2 | | Castle, then c4. | c2c4
+     d6 | He prepares ...e5 | The same set-up.
+      e3 | | Solid. | e3d4
+       Bg7 | He develops | Known.
+        h3 | | The hiding place first. | => d4 Nf6 Bf4 g6 Nf3 Bg7 e3 d6 h3
+   d5 | He takes the centre after all | The main road.
+    e3 | | Support d4 and open the way for your other bishop. Your wall is d4, e3 and c3. | => d4 d5 Bf4 Nf6 e3
+   e6 | He stays flexible | He can go anywhere from here.
+    e3 | | The same wall. | f1d3
+     d5 | He takes the centre | The main road.
+      Nf3 | | Everything to its usual square. The knight is already dreaming of e5. | => d4 d5 Bf4 Nf6 e3 e6 Nf3
+     c5 | He hits d4 | Good.
+      c3 | | The wall. | c3d4
+       Nc6 | He attacks again | It holds.
+        Nf3 | | One more protector. | f3d4
+         d5 | He takes the centre | The main position.
+          Nbd2 | | The knight goes to d2, not c3: the pawn stands there. From here it helps e4 and e5. | => d4 d5 Bf4 Nf6 e3 e6 Nf3 c5 c3 Nc6 Nbd2
+         cxd4 | He takes | The e-file opens.
+          exd4 | | Bd3, castle, Re1. | f1d3
+         Be7 | He develops | Quiet.
+          Bd3 | | Castle and play Nbd2. | d3h7
+       d5 | He takes the centre | Known.
+        Nf3 | | A position you know, by another road. The plan is the same. | => d4 d5 Bf4 Nf6 e3 e6 Nf3 c5 c3
+       cxd4 | He takes | It opens your e-file.
+        exd4 | | Nf3, Bd3, castle. | g1f3 f1d3
+     Bb4+ | He gives a check | It helps you.
+      c3 ? | | Chase him with a move you wanted. | c3b4
+       Ba5 | The bishop goes to the edge | It is out of the game.
+        Bd3 | | You are far ahead. Nf3, castle, e4. | e3e4
+       Bd6 | He offers a trade | He lost two moves.
+        Bg3 | | No trade, or an open h-file. | h1h7
+       Be7 | The bishop goes home | Thank you for c3.
+        Bd3 | | Nf3, castle, e4. | e3e4
+     Be7 | He develops | Passive.
+      Nf3 | | Bd3 or c4 next. You have the centre. | f1d3 c2c4
+       O-O | He castles | He has not touched the centre yet.
+        Bd3 | | Aim at h7. Nbd2 and e4 come next. | d3h7 e3e4
+       d5 | He takes the centre | Known.
+        Bd3 | | The best line for the bishop. | => d4 d5 Bf4 Nf6 e3 e6 Nf3 Be7 Bd3
+     b6 | The bishop goes to b7 | He fights for e4 from far away.
+      Nf3 | | Develop. | f1d3
+       Bb7 | He takes the long line | It looks at your knight.
+        Bd3 | | Castle, Nbd2, and keep e4 under control. | d3h7
+     Nc6 | He blocks his c-pawn | Passive.
+      Nf3 | | Cover e5. | f3e5
+   d6 | He wants ...e5 | So cover it.
+    Nf3 | | Now ...e5 is not possible. | f3e5
+     g6 | The King's Indian set-up | You know this one.
+      e3 | | Solid. | => d4 Nf6 Bf4 g6 Nf3 d6 e3
+     Nc6 | He tries ...e5 again | He adds a piece.
+      e3 | | Solid. | e3d4
+       Bg4 | He pins the knight | He wants to remove the guard of e5.
+        h3 | | Ask him. | h3g4
+       e5 | He pushes | Count.
+        dxe5 ? | | Take. | f3e5
+         dxe5 | He takes back | The queens face each other.
+          Qxd8+ ? | | Queens first, and it is check. Then you take on e5. | d1d8 f3e5
+         Nxe5 | He takes with the knight | Quieter.
+          Nxe5 | | Trade. After ...dxe5 come Qxd8+ and Bxe5. | d1d8 f4e5
+     Bg4 | He pins the knight | But it is not really pinned yet.
+      e3 | | Support the centre. | f1e2
+       Nc6 | He develops | He wants ...e5.
+        h3 | | Ask the bishop. | h3g4
+       Bxf3 | He takes the knight | He forgets b7.
+        Qxf3 ? | | Your queen looks straight at b7. | f3b7
+       Nbd7 | He protects and develops | Solid.
+        h3 | | Ask the bishop, then Be2 and castle. | h3g4
+     Nbd7 | He adds a piece for ...e5 | Solid.
+      e3 | | Cover the centre. | f1e2
+       e5 | He pushes anyway | Count: two attackers, two defenders.
+        dxe5 ? | | Take. | f3e5
+         dxe5 | He takes back | e5 is attacked twice.
+          Nxe5 | | A free pawn. If he takes, queens first with check. | d1d8
+       g6 | The King's Indian set-up | Known.
+        h3 | | The hiding place, then c4. | f4h2 c2c4
+   Nc6 | He develops oddly | His c-pawn is blocked.
+    Nf3 | | Cover e5. | f3e5
+     d5 | He takes the centre | Known.
+      e3 | | A position you know, by another road. The plan is the same. | => d4 d5 Bf4 Nf6 e3 Nc6 Nf3
+     d6 | He wants ...e5 | Known.
+      e3 | | Solid. | => d4 Nf6 Bf4 d6 Nf3 Nc6 e3
+     e6 | He builds a wall | Passive.
+      e3 | | A position you know, by another road. The plan is the same. | => d4 Nf6 Bf4 e6 e3 Nc6 Nf3
+   c5 | He hits d4 | Active.
+    e3 | | Protect it. | e3d4
+     cxd4 | He takes | Nearly half do.
+      exd4 | | You have the e-file and the better centre. | e1e8
+       Nc6 | He attacks d4 | Natural.
+        Nf3 | | Protect and develop. | f3e5
+       d5 | He takes the centre | Known.
+        c3 | | A position you know, by another road. The plan is the same. | => d4 d5 Bf4 Nf6 e3 c5 c3 cxd4 exd4
+       d6 | He covers e5 | Solid.
+        Nf3 | | Then c4 or Be2, and castle. | c2c4
+       e6 | He builds a wall | Solid.
+        Nf3 | | Bd3, castle, c3. | f1d3
+     Nc6 | He adds pressure | Look at the knight on c6.
+      d5 ? | | Push. The knight has to move again. | d5c6
+     e6 | He builds a wall | Known.
+      c3 | | The wall. | => d4 Nf6 Bf4 e6 e3 c5 c3
+     d5 | He takes the centre | Known.
+      c3 | | Complete the wall. | => d4 d5 Bf4 Nf6 e3 c5 c3
+     Qb6 | He attacks b2 | Brave.
+      Nc3 ? | | Leave the pawn and threaten Nb5. | c3b5
+       Qxb2 | He takes it | Seven out of ten do.
+        Nb5 ? | | It threatens Nc7+. | b5c7
+         Na6 | He guards c7 | And now his queen has no way back.
+          a3 ? | | A quiet move with a big threat: it takes b4 away from his queen. Rb1 comes next. | a1b1
+         Qb4+ | The queen runs with check | It does not save him.
+          c3 ? | | Block and attack the queen. Nc7+ still hangs over him. | c3b4 b5c7
+         Nd5 | He guards c7 from the centre | The best defence.
+          Rb1 | | Hit the queen. | b1b2
+         d6 | He misses the threat | Look at c7.
+          Rb1 ? | | First chase the queen. Then Nc7+ comes. | b1b2 b5c7
+       cxd4 | He takes | He wants b2 next.
+        exd4 | | Nb5 is still the idea. | c3b5
+         Qxb2 | He takes it anyway | Greedy.
+          Nb5 ? | | Nc7+ is coming. | b5c7
+         Nc6 | He attacks d4 | He hits d4 a second time.
+          Nf3 | | Protect d4. The pawn on b2 is still poisoned. | f3d4 c3b5
+   Nh5 | He chases your bishop at once | One move by a lonely knight.
+    Bd2 | | Step back. His knight stands badly on the edge, and e4 comes with a strong centre. | e2e4
+     d5 | He stops e4 | Sensible.
+      e3 | | Your queen looks at h5 now. | d1h5
+     g6 | He protects the knight | You get the whole centre.
+      e4 | | Take it. | e4d5
+     e6 | He waits | You get the whole centre.
+      e4 | | Take it. It also opens your queen to h5. | d1h5
+     Nf6 | The knight goes back | You got a move for free.
+      c4 | | Take the centre. | c4d5
+ e6 | He waits | It can become anything.
+  Bf4 | | The same move. | f4c7
+   d5 | He takes the centre | Known.
+    e3 | | The wall. | => d4 d5 Bf4 e6 e3
+   Nf6 | He develops | Known.
+    e3 | | The same wall. | => d4 Nf6 Bf4 e6 e3
+   c5 | He hits d4 | Active.
+    e3 | | Protect it. | e3d4
+     cxd4 | He takes | The e-file opens.
+      exd4 | | Nf3, c3, Bd3: the usual set-up. | g1f3 f1d3
+     Nc6 | He attacks again | It holds.
+      Nf3 | | Develop. | f3d4
+     d5 | He takes the centre | Known.
+      c3 | | Complete the wall. | => d4 d5 Bf4 e6 e3 c5 c3
+ g6 | The bishop goes to g7 | He hides his plans.
+  Nf3 | | Cover e5 first. | f3e5
+   Bg7 | He develops | Normal.
+    Bf4 | | e4 is a little stronger here, but this keeps you in the set-up you know. | f4c7
+     Nf6 | He develops | Known.
+      e3 | | Solid. Do not play e4 here: his pieces want a target. | => d4 Nf6 Bf4 g6 Nf3 Bg7 e3
+     d6 | He wants ...e5 | The usual plan.
+      e3 | | Solid. | e3d4
+       Nf6 | He develops | Known.
+        h3 | | The hiding place first. | => d4 Nf6 Bf4 g6 Nf3 Bg7 e3 d6 h3
+       Bg4 | He pins the knight | He wants to remove the guard of e5.
+        h3 | | Ask him. | h3g4
+       Nd7 | He adds a piece for ...e5 | The usual plan.
+        h3 | | The hiding place. | f4h2
+     e6 | He builds a small wall | Passive.
+      e3 | | Bd3, castle, c3. | f1d3
+ d6 | He wants ...e5 | So we cover it first.
+  Nf3 | | The one time the knight comes before the bishop: otherwise he plays ...e5 at once. | f3e5
+   Nf6 | He develops | Now the bishop.
+    Bf4 | | A position you know, by another road. The plan is the same. | => d4 Nf6 Bf4 d6 Nf3
+   g6 | The bishop goes to g7 | The King's Indian set-up.
+    Bf4 | | Your usual move. e3, h3 and c4 follow. | h2h3
+   e6 | He waits | Passive.
+    Bf4 | | Your usual move. | f4d6
+   Nc6 | He tries ...e5 again | One more piece on e5.
+    Bf4 | | One more piece of yours. | f4e5
+   Bg4 | He wants to remove the knight | Early.
+    c4 | | Take space. If he takes on f3, you get two bishops. | b1c3
+ Nc6 | He wants ...e5 | Strange but playable.
+  Nf3 | | Cover e5 before the bishop comes out. | f3e5
+   d5 | He takes the centre | Now it is a normal London.
+    Bf4 | | His c-pawn is blocked by his own knight. | f4c7
+     Nf6 | He develops | Known.
+      e3 | | A position you know, by another road. The plan is the same. | => d4 d5 Bf4 Nf6 e3 Nc6 Nf3
+     Bg4 | He pins the knight | You know this.
+      e3 | | Then h3. | h2h3
+     Bf5 | He copies you | Known.
+      e3 | | A position you know, by another road. The plan is the same. | => d4 d5 Bf4 Nc6 e3 Bf5 Nf3
+     e6 | He builds a wall | Known.
+      e3 | | A position you know, by another road. The plan is the same. | => d4 d5 Bf4 Nc6 e3 e6 Nf3
+   Nf6 | He develops | Known.
+    Bf4 | | A position you know, by another road. The plan is the same. | => d4 Nf6 Bf4 Nc6 Nf3
+   e6 | He waits | Passive.
+    Bf4 | | Your usual move. | f4c7
+   d6 | He tries ...e5 again | One more piece.
+    Bf4 | | One more of yours. | f4e5
+ e5 | The Englund Gambit | He gives a pawn for a trap. Learn this one: it is played only to trick you.
+  dxe5 | | Take it. | d4e5
+   Nc6 | He attacks the pawn | The trap is starting.
+    Nf3 | | Protect it. | f3e5
+     Qe7 | He attacks it again | This is the trick line.
+      Bf4 | | Protect it with the usual bishop. | f4e5
+       Qb4+ | The point | He checks, and attacks b2 and your bishop on f4 together.
+        Bd2 ? | | The only good block. | d2b4
+         Qxb2 | He takes on b2 | Now the famous mistake is Bc3, which loses to ...Bb4. So what instead?
+          Nc3 ? | | The knight. Now his queen is the one in danger. | a1b1 c3d5
+           Bb4 | He pins the knight | The usual move.
+            Rb1 ? | | Hit the queen. | b1b2
+             Qa3 | She runs | It is her only square.
+              Nd5 ? | | It attacks the bishop on b4 and threatens Nxc7+. You are winning. | d5b4 d5c7
+           Nb4 | He attacks c2 | It does not work either.
+            Nd4 ? | | Protect c2, and Rb1 is coming. | d4c2 a1b1
+     d6 | He offers the pawn for good | He wants quick development.
+      exd6 | | Take it and return to normal. | d6c7
+       Bxd6 | He takes back | You have an extra pawn for nothing much.
+        Nc3 | | Develop: e4 or Nb5 next. | c3b5
+       Qxd6 | He takes with the queen | He offers a queen trade, a pawn down.
+        Qxd6 | | Trade. Every trade helps the side with more pawns. | d1d6
+     f6 | He offers the pawn for good | It opens his own king.
+      exf6 | | Take it. | f6g7
+       Nxf6 | He takes back | You are a pawn up.
+        Nc3 | | Develop and play e4. | e2e4
+       Qxf6 | He takes with the queen | She blocks his own knight.
+        Nc3 | | Develop. Nd5 will hit the queen and c7 together. | c3d5
+     Bc5 | He develops and waits | He still has no pawn back.
+      Nc3 | | Develop. Watch f2, and you are just a pawn up. | c3e4
+   d6 | He offers it at once | He hopes you forget to develop.
+    Nf3 | | Keep the pawn and develop. | f3e5
+     Nc6 | He develops | Known.
+      exd6 | | Take it and return to normal. | => d4 e5 dxe5 Nc6 Nf3 d6 exd6
+     dxe5 | He takes it back | The queens face each other.
+      Qxd8+ ? | | Queens first, and he can never castle. | d1d8
+       Kxd8 | He has to take | And now e5 hangs.
+        Nxe5 | | A pawn up, and there is a fork on f7. | e5f7
+     Bg4 | He pins the knight | He has nothing for the pawn.
+      exd6 | | Take it. | d6c7
+   f6 | He opens his own king | Wrong.
+    e4 ? | | Do not hurry to take. Open the way for your queen: his king is soft. | d1h5
+     fxe5 | He takes the pawn back | Eight out of ten do. Look at his king.
+      Qh5+ ? | | The square f7 is empty, so the check is deadly. | h5e8
+       g6 | He blocks | And now the fork.
+        Qxe5+ ? | | King and rook at the same time. You win the rook. | e5e8 e5h8
+       Ke7 | The king walks out | It gets worse.
+        Qxe5+ | | You are a pawn up and his king has no home. | e5e7
+     Nc6 | He develops | He still wants the pawn.
+      exf6 | | Now take it. | f6g7
+   Qe7 | He attacks the pawn | A way into the trap.
+    Nf3 | | Protect it. | f3e5
+     Nc6 | He attacks again | Known.
+      Bf4 | | Protect it with the usual bishop. | => d4 e5 dxe5 Nc6 Nf3 Qe7 Bf4
+     d6 | He offers the pawn | He wants quick development.
+      exd6 | | Take it. | d6c7
+ c5 | He attacks at once | Rare at your level.
+  e3 | | The engine likes d5 a bit more, but this keeps you in the set-up you know. | e3d4
+   cxd4 | He takes | Most do.
+    exd4 | | The e-file is yours. | c1f4
+     d5 | He takes the centre | Now it is a known London.
+      Bf4 | | A position you know, by another road. The plan is the same. | => d4 d5 Bf4 c5 e3 cxd4 exd4
+     Nc6 | He attacks d4 | The knight stands in the way of your pawn.
+      d5 ? | | Push and win time. | d5c6
+     Nf6 | He develops | Known.
+      Bf4 | | A position you know, by another road. The plan is the same. | => d4 Nf6 Bf4 c5 e3 cxd4 exd4
+   e6 | He waits | Solid.
+    Nf3 | | Develop. Then c3 or c4, Bd3 and castle. | f1d3
+   Nc6 | He attacks d4 | It is protected.
+    d5 ? | | Push. The knight has to move again. | d5c6
+ f5 | The Dutch | He wants e4, and he opens his own king a little.
+  Bf4 | | The same move. | f4c7
+   Nf6 | He develops | Normal.
+    e3 | | The wall. | f1d3
+     e6 | He builds a wall | His dark squares are weak.
+      Nf3 | | Cover e5. | f3e5
+       Be7 | He wants to castle | Normal.
+        Bd3 | | Look at f5. Castle, then c4. | d3f5
+       d5 | He makes a stone wall | It has a hole on e5.
+        Bd3 | | Your knight will live on e5. | f3e5
+     g6 | He goes to g7 | It gives you a target.
+      h4 ? | | Run. The pawn on g6 is a hook: h5 opens your rook. | h4h5 h1h8
+       Bg7 | He continues | Seven out of ten do.
+        h5 ? | | Just open it. If he takes with the knight, your queen and rook are both looking there. | h5g6
+     d6 | He covers e5 | Normal.
+      Nf3 | | Be2, c4, castle. | c2c4
+     d5 | A stone wall | It is strong, with a hole on e5.
+      Nf3 | | The knight goes for the hole. c4 comes next. | f3e5 c2c4
+   e6 | He builds a wall | Normal.
+    e3 | | The same wall. Nf3 and Bd3 next. | f1d3
+   d6 | He covers e5 | Normal.
+    e3 | | The wall. | f1d3

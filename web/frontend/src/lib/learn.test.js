@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { clue, done, ends, nextLine, pathTo, question, share, standing, tree } from './learn'
+import { clue, done, ends, learned, nextLine, pathTo, question, share, standing, tree } from './learn'
 
 //  e4 - e5 - d4 - exd4 - c3
 //       |         d6 - Nf3
@@ -16,6 +16,11 @@ it('goes on with the next unfinished line, from where it leaves what you know', 
   expect(nextLine(t, new Set([4, 8]), 8)).toEqual({ end: 6, start: 2 })
   expect(nextLine(t, new Set([4, 6, 8]))).toBe(null)
   expect(done(t, new Set([4, 6]), 1)).toBe(true); expect(done(t, new Set([4]), 1)).toBe(false)
+})
+it('teaches the common lines first, and counts them more', () => {
+  const s = { 5: 0.1, 3: 0.3, 7: 0.6, 1: 0.2 }, w = tree(N.map((n, i) => (s[i] ? { ...n, share: { 1300: s[i] } } : n)), 'white')
+  expect(nextLine(w, new Set(), -1, 1300).end).toBe(8); expect(nextLine(w, new Set([8]), 8, 1300)).toEqual({ end: 4, start: 0 })
+  expect(learned(w, new Set([8]), 1300)).toBeCloseTo(0.75); expect(learned(w, new Set([4, 6, 8]), 1300)).toBeCloseTo(1)
 })
 it('knows which question a move answers, and gives a clue without the move', () => {
   expect(question({ san: 'Bxf7+' })).toBe(0); expect(question({ san: 'Nc3', words: 'Block with the knight.' })).toBe(1); expect(question({ san: 'Nf3', words: 'Develop.' })).toBe(2)

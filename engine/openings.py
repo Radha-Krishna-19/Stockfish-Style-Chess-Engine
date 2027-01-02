@@ -256,8 +256,19 @@ class Course:
 
     def __init__(self, name):
         self.name, self.moves, self.keys, self.goal = name, {}, set(), set()
+        from engine import lessons
+        taught = [] if name.startswith(romantic.PREFIX) else lessons.practice_lines().get(name, [])
+        for sans in taught:                # a written lesson is practised with its own lines
+            b, keys, ucis = Board(), [], []
+            for san in sans:
+                keys.append(key(b))
+                m = _parse_san(b, san)
+                ucis.append(m.uci())
+                b.make_move(m)
+            at = lessons.written()[name].get("goal")
+            self._add(keys + [key(b)], ucis, sans.index(at) + 1 if at in sans else len(sans))
         for ln in FEATURED:
-            if ln.name == name:
+            if ln.name == name and not taught:
                 b, keys = Board(), []
                 for san in ln.sans:
                     keys.append(key(b))

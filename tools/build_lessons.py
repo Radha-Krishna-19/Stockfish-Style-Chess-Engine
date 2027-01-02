@@ -1,6 +1,6 @@
 """Measure the opening lessons: engine/lessons/*.json from *.txt.
 
-    python tools/build_lessons.py path/to/stockfish
+    python tools/build_lessons.py path/to/stockfish [danish [new]]      new: keep the scores already measured
 
 For every move: Stockfish's score afterwards (centipawns, White's side) and how often people of each rating play it (Maia).
 Also warns about a move of the learner that gives away half a pawn or more, and about common answers the lesson leaves out.
@@ -37,13 +37,20 @@ class Engine:
                 cp, best = v if m[1] == "cp" else (100000 - 2 * abs(v)) * (1 if v > 0 else -1), m[3]
 
 
-def measure(path, engine):
+def measure(path, engine, keep=False):
     head, nodes = lessons.parse(path)
     lessons._play(nodes)
     kids = {}
     for i, x in enumerate(nodes):
         kids.setdefault(x["up"], []).append(i)
-    out, scores = {}, {None: 0}
+    out, scores, known, old = {}, {None: 0}, {}, {}
+    if keep and os.path.exists(path[:-4] + ".json"):
+        with open(path[:-4] + ".json", encoding="utf-8") as f:
+            old = json.load(f)
+        for i, x in enumerate(nodes):
+            m = old.get(" ".join(lessons.line_of(nodes, i)))
+            if m:
+                known[x["fen"].rsplit(" ", 2)[0]] = m["score"]
     white = head["side"] == "white"
 
     def ucis(i):
@@ -59,7 +66,10 @@ def measure(path, engine):
         if not generate_legal_moves(b):
             scores[i] = 100000 if len(line) % 2 else -100000
         else:
-            scores[i] = engine.score(ucis(i))[0]
+            k = x["fen"].rsplit(" ", 2)[0]                   # the same position by another way has the same score
+            if k not in known:
+                known[k] = engine.score(ucis(i))[0]
+            scores[i] = known[k]
         out[" ".join(line)] = {"score": scores[i]}
         mine = (len(line) % 2 == 1) == white
         lost = (scores[x["up"]] - scores[i]) * (1 if white else -1)
@@ -91,5 +101,5 @@ def measure(path, engine):
 
 if __name__ == "__main__":
     engine = Engine(sys.argv[1])
-    for path in lessons._files():
-        print(os.path.basename(path), measure(path, engine), "moves")
+    for path in [p for p in lessons._files() if len(sys.argv) < 3 or sys.argv[2] in p]:
+        print(os.path.basename(path), measure(path, engine, "new" in sys.argv), "moves")
