@@ -89,13 +89,13 @@ export async function explainMove({ moves, here, check, over, tricky = false, ra
   if (told.has(k)) return told.get(k)
   const ask = async (job) => send(await scout.search({ signal, ...job }))
   const before = await ask({ moves: moves.slice(0, -1), ms: deep ? 1500 : 420, lines: deep ? 5 : 3 })
-  const now = over ? null : await ask({ moves, ms: 280 })
+  const now = over ? null : await ask({ moves, ms: deep ? 500 : 280, lines: deep ? 3 : 1 })
   const threat = over || check ? null : (await ask({ fen: passed(here), ms: 120 }))?.lines[0] || null
   const body = { moves, before, now, threat, rating, tricky }
   let out = await coachExplain(body, signal)
   if (out.row.ask) { body.replies = await answers(scout, { moves }, out.row.ask, signal); out = await coachExplain(body, signal) }
   if (out.want) out = await coachExplain({ ...body, taken: await ask({ moves: [...moves, out.want], ms: 300 }) }, signal)
-  out = { ...out, equal: equals(before?.lines) }
+  out = { ...out, equal: equals(before?.lines), answers: equals(now?.lines) }
   told.set(k, out)
   return out
 }

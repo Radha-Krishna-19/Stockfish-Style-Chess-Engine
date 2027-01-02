@@ -5,6 +5,7 @@ import Moves from '../components/Moves'
 import { positionOf } from '../lib/api'
 import { think as search } from '../lib/coach'
 import { formatScore, resultText, START_FEN } from '../lib/game'
+import { readPaste } from '../lib/position'
 import { useStored } from '../lib/store'
 import { useSteady, useWheel } from '../lib/wheel'
 
@@ -13,7 +14,7 @@ const NONE = []
 export default function Analyse({ onBack }) {
   const [s, setS] = useStored('analysis', { root: START_FEN, moves: [], cursor: 0 })
   const { root, moves, cursor, from } = s
-  const [fenInput, setFenInput] = useState('')
+  const [text, setText] = useState(''), [pasting, setPasting] = useState(false)
   const [pos, setPos] = useState(null)
   const [an, setAn] = useState(null)
   const [here, setHere] = useState(null)
@@ -41,13 +42,18 @@ export default function Analyse({ onBack }) {
     return () => ctl.abort()
   }, [root, moves, cursor, think])
   useEffect(() => {
-    const k = (e) => { if (/INPUT|SELECT/.test(e.target.tagName)) return; if (e.key === 'ArrowLeft') step(cursor - 1); else if (e.key === 'ArrowRight') step(cursor + 1); else return; e.preventDefault() }
+    const k = (e) => { if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; if (e.key === 'ArrowLeft') step(cursor - 1); else if (e.key === 'ArrowRight') step(cursor + 1); else return; e.preventDefault() }
     addEventListener('keydown', k); return () => removeEventListener('keydown', k)
   })
-  const stage = useWheel((d) => step(cursor + d)), text = useSteady()
+  const stage = useWheel((d) => step(cursor + d)), steady = useSteady()
   const play = (uci) => setS({ ...s, moves: [...moves.slice(0, cursor), uci], cursor: cursor + 1 })
-  const reset = (fen) => setS({ root: fen, moves: [], cursor: 0 })
-  const load = async () => { try { await positionOf({ fen: fenInput.trim() }); reset(fenInput.trim()); setFenInput('') } catch (e) { setError(e.message) } }
+  const reset = (fen) => { setError(''); setS({ root: fen, moves: [], cursor: 0 }) }
+  const load = async (t) => { setError(''); try { const g = await readPaste(t); setS({ root: g.root, moves: g.moves, names: g.names, cursor: 0 }); setText(''); setPasting(false) } catch (e) { setPasting(true); setText(t); setError(e.message) } }
+  // Ctrl+V anywhere on this page does the same as the box
+  useEffect(() => {
+    const f = (e) => { const t = e.clipboardData?.getData('text'); if (!t?.trim() || /INPUT|TEXTAREA/.test(e.target.tagName)) return; e.preventDefault(); load(t) }
+    addEventListener('paste', f); return () => removeEventListener('paste', f)
+  })
   const arrows = an?.pv?.length ? an.pv.slice(0, 2).map((u, i) => ({ startSquare: u.slice(0, 2), endSquare: u.slice(2, 4), kind: i ? 'next' : 'best' })) : []
   const result = here?.result
 
@@ -65,8 +71,8 @@ export default function Analyse({ onBack }) {
         </div>
       </div>
       <aside className="side">
-        <header className="side-head"><span className="opening">{here?.opening || 'Analysis board'}</span>{from && <button className="back" onClick={() => onBack(from)}>Back to {from === 'play' ? 'game' : 'review'}</button>}</header>
-        <div className="coach" ref={text}>
+        <header className="side-head"><span className="opening">{s.names || here?.opening || 'Analysis board'}</span>{from && <button className="back" onClick={() => onBack(from)}>Back to {from === 'play' ? 'game' : 'review'}</button>}</header>
+        <div className="coach" ref={steady}>
           {error && <p className="error">{error}</p>}
           {result ? <h2>{resultText(result, here.winner)}</h2> : (
             <>
@@ -77,12 +83,17 @@ export default function Analyse({ onBack }) {
             </>
           )}
         </div>
-        <Moves sans={pos?.san || []} ply={cursor} onPick={step} empty="Move any piece." />
-        {moves.length > 0 ? <div className="tools"><button onClick={() => setFlip((f) => !f)}><Icon name="flip" size={20} /><span>Flip</span></button><button onClick={() => reset(START_FEN)}><Icon name="plus" size={20} /><span>New board</span></button></div> : <div className="fen">
-          <label className="label" htmlFor="fen">Set up a position (FEN)</label>
-          <div className="fen-row"><input id="fen" value={fenInput} onChange={(e) => setFenInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && load()} placeholder="Paste a FEN" spellCheck="false" />
-            <button onClick={load} disabled={!fenInput.trim()}>Load</button>{root !== START_FEN && <button onClick={() => reset(START_FEN)}>Reset</button>}</div>
-        </div>}
+        {pasting ? (
+          <div className="paste-box">
+            <label htmlFor="paste">Paste a game (PGN) or a position (FEN)</label>
+            <textarea id="paste" className="pgn" autoFocus spellCheck="false" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { setPasting(false); setError('') } }} placeholder="1. e4 e5 2. Nf3 Nc6 …" />
+            <div className="row"><button className="go" disabled={!text.trim()} onClick={() => load(text)}>Open</button><button onClick={() => { setPasting(false); setError('') }}>Cancel</button></div>
+          </div>
+        ) : (
+          <>
+            <Moves sans={pos?.san || []} ply={cursor} onPick={step} empty="Move any piece, or paste a game." />
+            <div className="tools"><button onClick={() => setPasting(true)}><Icon name="save" size={20} /><span>Paste game</span></button><button onClick={() => setFlip((f) => !f)}><Icon name="flip" size={20} /><span>Flip</span></button>{(moves.length > 0 || root !== START_FEN) && <button onClick={() => reset(START_FEN)}><Icon name="plus" size={20} /><span>New board</span></button>}</div>
+          </>)}
       </aside>
     </section>
   )

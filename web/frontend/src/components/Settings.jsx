@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStored } from '../lib/store'
 import { setSound, sound, soundOn } from '../lib/sound'
-import { BOARDS, LAYOUT, PIECES, setLayout, setPieces, THEMES } from '../lib/theme'
+import { BOARDS, LAYOUT, LOOK, PIECES, setLayout, setPieces, THEMES } from '../lib/theme'
 import { useLook } from './Board'
 import Icon from './Icon'
 
@@ -42,12 +42,12 @@ export default function Settings({ onAbout }) {
           <Row label="Panel"><Pick label="Panel side" value={lay.panel} options={[['left', 'Left'], ['right', 'Right']]} onPick={(panel) => setLayout({ panel })} /></Row>
           <Row label="Panel width"><Pick label="Panel width" value={lay.width} options={[['narrow', 'S'], ['medium', 'M'], ['wide', 'L']]} onPick={(width) => setLayout({ width })} /></Row>
           <Row label="Board size"><Pick label="Board size" value={lay.board} options={[['small', 'S'], ['medium', 'M'], ['large', 'L']]} onPick={(b) => setLayout({ board: b })} /></Row>
-          <h3>During a game</h3>
+          <h3>Games</h3>
           <Switch label="Sound" on={snd} onChange={(v) => { setSound(v); setSnd(v); sound('move') }} />
-          <Switch label="Evaluation bar" on={aids.bar} onChange={(bar) => setAids({ ...aids, bar })} />
-          <Switch label="Engine lines" on={aids.lines} onChange={(lines) => setAids({ ...aids, lines })} />
-          <Switch label="Opponents move at once" on={pace === 'fast'} onChange={(v) => setPace(v ? 'fast' : 'human')} />
-          <div className="set-foot"><button className="text" onClick={() => { setLayout(LAYOUT); setLook({ board: 'court' }); setPieces('staunty') }}>Back to the original look</button><button className="text" onClick={() => { setOpen(false); onAbout() }}>About Outplay</button></div>
+          <Switch label="Evaluation bar in opening lessons" on={aids.bar} onChange={(bar) => setAids({ ...aids, bar })} />
+          <Switch label="Engine lines in opening lessons" on={aids.lines} onChange={(lines) => setAids({ ...aids, lines })} />
+          <Switch label="Instant replies when there is no clock" on={pace === 'fast'} onChange={(v) => setPace(v ? 'fast' : 'human')} />
+          <div className="set-foot"><button className="text" onClick={() => { setLayout(LAYOUT); setLook({ board: LOOK.board }); setPieces('staunty') }}>Back to the original look</button><button className="text" onClick={() => { setOpen(false); onAbout() }}>About Outplay</button></div>
         </div>
       )}
     </div>

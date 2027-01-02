@@ -31,7 +31,6 @@ describe('opponents', () => {
   it('answers fast when the move is obvious and slower when it is not', () => {
     expect(pause({ pace: 'fast', doubt: 1, ply: 30 })).toBe(150)
     expect(pause({ pace: 'human', doubt: 0.9, ply: 30 }, 0.5)).toBeGreaterThan(pause({ pace: 'human', doubt: 0.9, ply: 30, easy: true }, 0.5))
-    expect(pause({ pace: 'human', doubt: 1, ply: 30, left: 10 }, 1)).toBeLessThanOrEqual(300)
   })
   it('still knows a bot from an old saved game', () => { expect(find('otto').name).toBe('Otto') })
 })

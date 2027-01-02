@@ -23,3 +23,5 @@ test('lichess', async () => {
   expect((await gamesOf('lichess', 'me'))[0]).toMatchObject({ human: 'black', tag: '0-1', clocks: { 0: 300 } })
 })
 test('no such player', async () => { vi.stubGlobal('fetch', async () => ({ ok: false, status: 404 })); await expect(gamesOf('chesscom', 'x')).rejects.toThrow('no player') })
+
+test('side lines inside side lines, comments and marks are skipped', () => { expect(fromPgn('[TimeControl "600+5"]\n\n1. e4! {good (really)} (1. d4 d5 (1... Nf6 2. c4) 2. c4) e5?! 2. Nf3 $1 Nc6 *')).toMatchObject({ sans: ['e4', 'e5', 'Nf3', 'Nc6'], inc: 5 }) })

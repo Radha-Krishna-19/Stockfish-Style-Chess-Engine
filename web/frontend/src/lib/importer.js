@@ -14,12 +14,13 @@ export function fromPgn(pgn, user) {
   const white = header(pgn, 'White'), black = header(pgn, 'Black'), me = user?.toLowerCase()
   const human = me && white.toLowerCase() === me ? 'white' : me && black.toLowerCase() === me ? 'black' : null, tag = header(pgn, 'Result') || '*'
   const rating = (side) => Number(header(pgn, `${side}Elo`)) || null
-  return { sans: sansFromPgn(pgn), clocks: clocksFrom(pgn), white: white || 'White', black: black || 'Black', whiteElo: rating('White'), blackElo: rating('Black'), human, tag, date: Date.parse(header(pgn, 'UTCDate').replaceAll('.', '-') || header(pgn, 'Date').replaceAll('.', '-')) || null }
+  const inc = header(pgn, 'TimeControl').match(/^\d+(?:\+(\d+))?$/)
+  return { sans: sansFromPgn(pgn), inc: inc ? Number(inc[1] || 0) : null, clocks: clocksFrom(pgn), white: white || 'White', black: black || 'Black', whiteElo: rating('White'), blackElo: rating('Black'), human, tag, date: Date.parse(header(pgn, 'UTCDate').replaceAll('.', '-') || header(pgn, 'Date').replaceAll('.', '-')) || null }
 }
 /** The same game as the Games page keeps it. moves: the uci moves, worked out by the server. */
 export function asSaved(g, human, moves) {
   const foe = human === 'white' ? 'black' : 'white', rating = g[`${foe}Elo`]
-  return { id: `in-${g.date || 0}-${moves.slice(0, 24).join('')}`, date: g.date || Date.now(), bot: rating ? `${g[foe]} ${rating}` : g[foe], opponent: rating, human, moves, sans: g.sans, reviews: {}, clocks: g.clocks, outcome: outcomeOf(g.tag, human), accuracy: null, opening: null, tag: g.tag, mode: 'import' }
+  return { id: `in-${g.date || 0}-${moves.slice(0, 24).join('')}`, date: g.date || Date.now(), bot: rating ? `${g[foe]} ${rating}` : g[foe], opponent: rating, human, moves, sans: g.sans, reviews: {}, clocks: g.clocks, inc: g.inc ?? null, outcome: outcomeOf(g.tag, human), accuracy: null, opening: null, tag: g.tag, mode: 'import' }
 }
 
 const ask = async (url, init) => {
@@ -43,7 +44,7 @@ async function lichess(user) {
   const text = await (await ask(`https://lichess.org/api/games/user/${encodeURIComponent(user)}?max=${MOST}&clocks=true&perfType=bullet,blitz,rapid,classical`, { headers: { Accept: 'application/x-ndjson' } })).text()
   return text.trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((g) => g.moves).map((g) => {
     const who = (s) => g.players[s].user?.name || (g.players[s].aiLevel ? `Stockfish level ${g.players[s].aiLevel}` : 'Anonymous')
-    return { sans: g.moves.split(' '), clocks: Object.fromEntries((g.clocks || []).map((c, i) => [i, Math.round(c / 100)])), white: who('white'), black: who('black'), whiteElo: g.players.white.rating || null, blackElo: g.players.black.rating || null,
+    return { sans: g.moves.split(' '), inc: g.clock?.increment ?? null, clocks: Object.fromEntries((g.clocks || []).map((c, i) => [i, Math.round(c / 100)])), white: who('white'), black: who('black'), whiteElo: g.players.white.rating || null, blackElo: g.players.black.rating || null,
       human: who('white').toLowerCase() === user.toLowerCase() ? 'white' : 'black', tag: g.winner === 'white' ? '1-0' : g.winner === 'black' ? '0-1' : '1/2-1/2', date: g.createdAt }
   })
 }

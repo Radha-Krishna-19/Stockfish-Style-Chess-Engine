@@ -11,6 +11,8 @@ import { positionOf } from '../lib/api'
 import { judge, scoutBest, study, trapFor, wake } from '../lib/coach'
 import { applyUci, captured, formatScore, resultText, START_FEN } from '../lib/game'
 import { glide, useCount } from '../lib/motion'
+import { assisted, FREE } from '../lib/challenge'
+import { canMate, thinkTime } from '../lib/clock'
 import { CLOCKS, rematch } from '../lib/newgame'
 import { find, obvious, pause, peerRating, reply, verify } from '../lib/opponents'
 import { accuracyOf, isBad, isNotable } from '../lib/review'
@@ -62,12 +64,15 @@ function Game({ g, setGame, bot, onReview, onAnalyse, onNew, onAgain }) {
   const { human } = g
   const foe = bot.name
   const lesson = g.mode === 'lesson', tal = g.mode === 'tal'
-  const coached = tal          // a normal game is silent: signs, comments and evaluation wait for Game Review
+  const help = g.help || FREE
+  const coached = tal || Boolean(help.signs)          // otherwise a game is silent: signs and comments wait for the review
   const fresh = Boolean(pos && pos.san.length === n)       // the server's answer is about the current moves
   const over = Boolean(g.ended || (fresh && pos.result))
   const patch = useCallback((f) => setGame((x) => (x && x.id === g.id ? { ...x, ...f(x) } : x)), [g.id, setGame])
   const push = useCallback((uci, options) => patch((x) => ({ moves: [...x.moves, uci], ...(clock[2] ? { clocks: { ...x.clocks, [x.moves.length]: Math.round(timeRef.current[x.moves.length % 2 ? 'black' : 'white']) } } : {}), options: options?.length ? { ...x.options, [x.moves.length]: options } : x.options })), [patch, clock])
 
+  // out of time: a loss, or a draw when the other side has nothing left to mate with
+  const flag = (side, fen) => patch(() => ({ ended: canMate(fen, other(side)) ? { text: 'on time', winner: other(side) } : { text: 'time ran out, but there is nothing left to mate with', winner: null } }))
   const chatty = talks(g), patchRef = useRef(patch)
   patchRef.current = patch
   const tell = useCallback((kind, row) => {
@@ -127,9 +132,10 @@ function Game({ g, setGame, bot, onReview, onAnalyse, onNew, onAgain }) {
           if (pick) { r.move = pick.uci; patch((x) => ({ shows: (x.shows || 0) + 1, showed: { ply: count + 1, kind: pick.kind } })) }
         }
         // a sacrifice that works gets a moment on the board before the answer comes
-        const rest = Math.max(tal && judged?.label === 'brilliant' ? 1500 : 0, pause({ pace: read('pace', 'human'), doubt: r.doubt, ply: count, left, lesson, easy: obvious(cur.moves, p.legal, p.fens, r.move) }))
+        const wait = (easy) => (left !== null && !lesson ? thinkTime({ seconds: clock[2], plus: clock[3], left, moves: count, doubt: r.doubt, easy, rating: bot.rating || 2600 }) : pause({ pace: read('pace', 'human'), doubt: r.doubt, ply: count, lesson, easy }))
+        const rest = Math.max(tal && judged?.label === 'brilliant' ? 1500 : 0, wait(obvious(cur.moves, p.legal, p.fens, r.move)))
         await sleep(Math.max(0, rest - (Date.now() - began)))
-        if (signal.aborted) return
+        if (signal.aborted || gRef.current.ended) return
         setThinking(false)
         if (cur.opening) saveMet(cur.opening, here, r.options, r.move)
         push(r.move, r.options)
@@ -142,7 +148,7 @@ function Game({ g, setGame, bot, onReview, onAnalyse, onNew, onAgain }) {
           // each premove costs a tenth of a second; with less than that left, time runs out first
           const after = clock[2] ? timeRef.current[human] - COST : 1
           if (clock[2] && count > 1) setTime((t) => ({ ...t, [human]: Math.max(0, after) }))
-          if (after > 0) push(pre.uci); else patch(() => ({ ended: { text: 'on time', winner: other(human) } }))
+          if (after > 0) push(pre.uci); else flag(human, here)
           return
         }
       }
@@ -174,7 +180,7 @@ function Game({ g, setGame, bot, onReview, onAnalyse, onNew, onAgain }) {
       last = now
       const left = Math.max(0, timeRef.current[side] - gone)
       setTime((t) => ({ ...t, [side]: left }))
-      if (left === 0) patch(() => ({ ended: { text: 'on time', winner: other(side) } }))
+      if (left === 0) { setThinking(false); flag(side, pos.fens[pos.fens.length - 1]) }
     }, 100)
     return () => { clearInterval(id); write('clock', timeRef.current) }
   }, [ticking, pos?.turn, patch])
@@ -184,7 +190,7 @@ function Game({ g, setGame, bot, onReview, onAnalyse, onNew, onAgain }) {
     counted.current = n
   }, [n, clock])
 
-  const [aids] = useStored('aids', { bar: false, lines: false })
+  const [lessonAids] = useStored('aids', { bar: false, lines: false }), aids = g.help || lessonAids      // a game keeps what you chose before it
   // Finished: file it under Games, once.
   const winner = g.ended ? g.ended.winner : pos?.winner
   const outcome = !over ? null : !winner ? 'draw' : winner === human ? 'win' : 'loss'
@@ -195,7 +201,7 @@ function Game({ g, setGame, bot, onReview, onAnalyse, onNew, onAgain }) {
   const settled = Boolean(g.reviews[n - 1]) || Boolean(g.ended) || Boolean(error)
   useEffect(() => {
     if (!over || !fresh || g.saved || n < 2 || !settled) return
-    saveGame({ id: g.id, date: Date.now(), bot: title, human, moves: g.moves, sans: pos.san, reviews: g.reviews, clocks: g.clocks, opponent: bot.rating || null, outcome, how: g.ended ? g.ended.text : resultText(pos.result, pos.winner), accuracy, opening: pos.opening, tag, mode: g.mode, helped: Boolean(g.helped || aids.lines) })
+    saveGame({ id: g.id, date: Date.now(), bot: title, human, moves: g.moves, sans: pos.san, reviews: g.reviews, clocks: g.clocks, inc: g.inc ?? null, opponent: bot.rating || null, outcome, how: g.ended ? g.ended.text : resultText(pos.result, pos.winner), accuracy, opening: pos.opening, tag, mode: g.mode, helped: Boolean(g.helped || aids.lines || assisted(g.help)) })
     if (tal) fileTal(g, outcome)
     patch(() => ({ saved: true }))
   }, [over, fresh, g, n, settled, title, human, pos, outcome, accuracy, tag, tal, patch, aids.lines])
@@ -204,7 +210,7 @@ function Game({ g, setGame, bot, onReview, onAnalyse, onNew, onAgain }) {
   const back = () => {
     const keep = Math.max(g.start?.length || 0, n - (warn || pos?.turn !== human ? 1 : 2))
     setWarn(null); setThinking(false); setQueue(NONE); heard.current = keep
-    tell('undo')
+    tell('undo'); if (!warn) helped()
     patch((x) => ({ moves: x.moves.slice(0, keep), reviews: Object.fromEntries(Object.entries(x.reviews).filter(([k]) => Number(k) < keep)) }))
   }
   const playOn = () => { setWarn(null); setResume((r) => r + 1) }
@@ -225,7 +231,7 @@ function Game({ g, setGame, bot, onReview, onAnalyse, onNew, onAgain }) {
 
   const stage = useWheel((d) => go((view ?? n) + d))
 
-  const canHint = fresh && view === null && pos.turn === human && !over && !warn
+  const canHint = (help.hints || lesson || tal) && fresh && view === null && pos.turn === human && !over && !warn
   const [scouted, setScouted] = useState(null)       // the best move found so far this turn
   useEffect(() => {
     if (!canHint) return undefined
@@ -334,7 +340,7 @@ function Game({ g, setGame, bot, onReview, onAnalyse, onNew, onAgain }) {
               <div className="finish-body">
                 <p className="finish-score">{tag === '1/2-1/2' ? '½ – ½' : tag.replace('-', ' – ')}</p>
                 {sacs ? <TalLine s={sacs} /> : accuracy !== null && <p className="muted"><Count to={accuracy} />% accuracy</p>}
-                <button className="go big" disabled={n < 2} onClick={() => onReview({ id: g.id, moves: g.moves, reviews: g.reviews, clocks: g.clocks, opponent: bot.rating || null, human, bot: title, tag, helped: g.helped })}>Game review</button>
+                <button className="go big" disabled={n < 2} onClick={() => onReview({ id: g.id, moves: g.moves, reviews: g.reviews, clocks: g.clocks, inc: g.inc ?? null, opponent: bot.rating || null, human, bot: title, tag, helped: g.helped || assisted(g.help) })}>Game review</button>
                 <div className="finish-row"><button onClick={onAgain}>{lesson ? 'Again' : 'Rematch'}</button><button onClick={onNew}>New game</button></div>
               </div>
             </div>
@@ -359,15 +365,15 @@ function Game({ g, setGame, bot, onReview, onAnalyse, onNew, onAgain }) {
           <button onClick={() => go(n)} disabled={live} aria-label="Latest move"><Icon name="last" size={20} /></button>
         </div>
         {asking ? <div className="tools confirm"><span>Resign?</span><button className="danger" onClick={resign}>Yes</button><button onClick={() => setAsking(false)}>No</button></div>
-          : ended ? <div className="tools confirm"><button className="go" onClick={() => onReview({ id: g.id, moves: g.moves, reviews: g.reviews, clocks: g.clocks, opponent: bot.rating || null, human, bot: title, tag, helped: g.helped })}>Review</button><button onClick={onAgain}>{lesson ? 'Again' : 'Rematch'}</button><button onClick={onNew}>New</button></div>
+          : ended ? <div className="tools confirm"><button className="go" onClick={() => onReview({ id: g.id, moves: g.moves, reviews: g.reviews, clocks: g.clocks, inc: g.inc ?? null, opponent: bot.rating || null, human, bot: title, tag, helped: g.helped || assisted(g.help) })}>Review</button><button onClick={onAgain}>{lesson ? 'Again' : 'Rematch'}</button><button onClick={onNew}>New</button></div>
             : (
               <div className="tools">
                 <button onClick={() => (n < 2 + (g.start?.length || 0) ? onNew() : setAsking(true))}><Icon name="flag" size={20} /><span>{n < 2 + (g.start?.length || 0) ? 'Leave' : 'Resign'}</span></button>
                 <button onClick={() => setFlip((f) => !f)}><Icon name="flip" size={20} /><span>Flip</span></button>
-                <button onClick={back} disabled={n <= (g.start?.length || 0) + (human === 'black' ? 1 : 0)}><Icon name="undo" size={20} /><span>Undo</span></button>
-                <button onClick={() => { setTrap(null); hint() }} disabled={!canHint || (step > 1 && !trap)} aria-label="Engine hint" title="The best move"><Icon name="hint" size={20} /><span>Engine</span></button>
-                <button onClick={() => { setStep(0); setTrap({ key: n }); tell('hint'); helped() }} disabled={!canHint || wantTrap} aria-label="Tactical hint" title="The move people get wrong"><Icon name="flame" size={20} /><span>Tactical</span></button>
-                {!g.blind && <button onClick={() => onAnalyse('play', g.moves, ply, orientation === 'black')}><Icon name="scope" size={20} /><span>Analyse</span></button>}
+                {(help.undo || lesson || tal) && <button onClick={back} disabled={n <= (g.start?.length || 0) + (human === 'black' ? 1 : 0)}><Icon name="undo" size={20} /><span>Undo</span></button>}
+                {(help.hints || lesson || tal) && <><button onClick={() => { setTrap(null); hint() }} disabled={!canHint || (step > 1 && !trap)} aria-label="Engine hint" title="The best move"><Icon name="hint" size={20} /><span>Engine</span></button>
+                <button onClick={() => { setStep(0); setTrap({ key: n }); tell('hint'); helped() }} disabled={!canHint || wantTrap} aria-label="Tactical hint" title="The move people get wrong"><Icon name="flame" size={20} /><span>Tactical</span></button></>}
+                {!g.blind && (help.hints || lesson || tal) && <button onClick={() => onAnalyse('play', g.moves, ply, orientation === 'black')}><Icon name="scope" size={20} /><span>Analyse</span></button>}
               </div>
             )}
       </aside>

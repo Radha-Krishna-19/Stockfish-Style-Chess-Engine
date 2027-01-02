@@ -3,10 +3,10 @@ import Board from '../components/Board'
 import Explain from '../components/Explain'
 import Icon from '../components/Icon'
 import Sign from '../components/Sign'
-import { positionOf } from '../lib/api'
+import { maiaReplies, positionOf } from '../lib/api'
 import { explainMove, judge } from '../lib/coach'
 import { applyUci } from '../lib/game'
-import { clockSay, costSay, holds } from '../lib/moments'
+import { clockSay, costSay, holds, paceSay, punishSay } from '../lib/moments'
 import { LABEL } from '../lib/review'
 import { soundFor } from '../lib/sound'
 import { markMissed, markSolved, saveMistake } from '../lib/store'
@@ -53,6 +53,14 @@ function Moment({ game, pos, rows, i, rating, place, strip, graph, onSettle, onN
   const reason = useCallback((signal) => explainMove({ moves: moves.slice(0, i + 1), here: pos.fens[i + 1], check: /[+#]/.test(pos.san[i]), over: i + 1 === moves.length && Boolean(pos.result), rating, deep: true }, signal), [moves, i, pos, rating])
   useEffect(() => { const ctl = new AbortController(); reason(ctl.signal).then((w) => !ctl.signal.aborted && setWhy(w)).catch((e) => { if (e.name !== 'AbortError' && !ctl.signal.aborted) setWhy({ failed: true }) }); return () => ctl.abort() }, [reason])
 
+  const [share, setShare] = useState(null)           // how many people of this rating punish it
+  useEffect(() => {
+    if (!why?.answers?.length) return undefined
+    const ctl = new AbortController()
+    maiaReplies({ moves: before, rating: Math.round(rating / 100) * 100, tries: [[moves[i]]] }, ctl.signal).then(({ replies }) => setShare(replies[0].filter(([u]) => why.answers.includes(u)).reduce((n, [, , p]) => n + p, 0))).catch(() => {})
+    return () => ctl.abort()
+  }, [why, before, moves, i, rating])
+
   // one judge: the longer search behind the explanation. The quick one from the report only fills in until it is ready
   const top = why?.row && !why.failed ? why.row : row, equal = why?.equal || []
   const finish = (how) => {
@@ -88,7 +96,7 @@ function Moment({ game, pos, rows, i, rating, place, strip, graph, onSettle, onN
   const from = shown ? i + 1 - shown.back : i
   const played = shown ? shown.moves.slice(0, line.at).map((m) => m.uci) : tried && !over ? [tried.uci] : []
   const fenNow = played.reduce(applyUci, pos.fens[from])
-  const clock = clockSay(game.clocks?.[i]), no = Math.floor(i / 2) + 1
+  const clock = clockSay(game.clocks?.[i]) || paceSay(game.clocks, i, game.inc), no = Math.floor(i / 2) + 1
   const alt = over && tried?.san && tried.uci !== top.best ? tried.san : null
   return (
     <section className="stage moments">
@@ -115,6 +123,7 @@ function Moment({ game, pos, rows, i, rating, place, strip, graph, onSettle, onN
             <div className="answer">
               <div className="best-line"><span className="tag" style={{ '--sign': LABEL.best.color }}><Sign label="best" /></span><div><h2>{alt ? equal.includes(tried.uci) ? <>{alt} works. So does {top.best_san}.</> : <>{alt} is good. Best is {top.best_san}.</> : <>{top.best_san} is the move.</>}</h2><p>{(top.best_text || '').replace(new RegExp(`^${top.best_san.replace(/[+#=]/g, '\\$&')} `), 'It ')}</p></div></div>
               <Explain row={why?.row && !why.failed ? { ...why.row, label: row.label } : row} why={why?.points ? why : null} failed={why?.failed} ply={i + 1} shown={line} onShow={(a, at) => setLine({ k: a, at })} />
+              {punishSay(share, Math.round(rating / 100) * 100) && <p className="punish">{punishSay(share, Math.round(rating / 100) * 100)}</p>}
             </div>)}
         </div>
         {over ? <div className="solve-foot bare"><button className="go big" onClick={onNext} autoFocus>{last ? 'See how you did' : 'Next mistake'}</button></div>

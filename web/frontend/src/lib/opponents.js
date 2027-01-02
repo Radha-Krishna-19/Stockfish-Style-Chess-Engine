@@ -101,14 +101,14 @@ export async function reply(o, { moves, recent, lesson, left }, signal) {
 /** Check a few moves at full strength. */
 export const verify = (moves, only, signal) => helper().search({ moves, nodes: 60000, lines: only.length, only, signal, options: { UCI_LimitStrength: false } })
 
-/** How long a person would take, in ms: a second for the obvious, a few for a real choice, now and then a long think. */
-export function pause({ pace, doubt = 0.3, ply, left, easy = false, lesson = false }, rnd = Math.random()) {
+/** A short, natural pause for games without a clock, in ms (with a clock: thinkTime in clock.js): a second for the obvious, a few for a real choice, now and then a long think. */
+export function pause({ pace, doubt = 0.3, ply, easy = false, lesson = false }, rnd = Math.random()) {
   if (pace === 'fast') return 150
   if (lesson) return 500 + rnd * 400
   const ms = easy ? 700 + rnd * 800
     : ply < 8 ? 900 + rnd * 1300
       : 1400 + (rnd * rnd * 4200 + (rnd > 0.92 ? 2500 : 0)) * (0.5 + doubt)
-  return Math.min(ms, 9000, left ? left * 30 : Infinity)
+  return Math.min(ms, 9000)
 }
 /** A move nobody thinks about: the only one, or taking straight back. */
 export const obvious = (moves, legal, fens, move) => {

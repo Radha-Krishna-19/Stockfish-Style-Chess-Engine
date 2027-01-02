@@ -66,6 +66,8 @@ export function toPgn(sans, { white = 'You', black = 'Engine', result = '*', ope
 
 // SAN moves out of PGN text: drops headers, comments, variations, move numbers and results.
 export function sansFromPgn(text) {
-  return text.replace(/\[[^\]]*\]/g, ' ').replace(/\{[^}]*\}/g, ' ').replace(/\([^)]*\)/g, ' ').replace(/\$\d+/g, ' ')
-    .split(/\s+/).map((t) => t.replace(/^\d+\.(\.\.)?/, '')).filter((t) => t && !/^(1-0|0-1|1\/2-1\/2|\*)$/.test(t))
+  let t = text.replace(/\{[^}]*\}/g, ' ').replace(/\[[^\]]*\]/g, ' ').replace(/;.*$/gm, ' ')
+  while (/\([^()]*\)/.test(t)) t = t.replace(/\([^()]*\)/g, ' ')              // side lines can hold side lines
+  return t.replace(/\$\d+/g, ' ')
+    .split(/\s+/).map((t) => t.replace(/^\d+\.(\.\.)?/, '').replace(/[!?]+$/, '')).filter((t) => t && !/^(1-0|0-1|1\/2-1\/2|\*)$/.test(t))
 }

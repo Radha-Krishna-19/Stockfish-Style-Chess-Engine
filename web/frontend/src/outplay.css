@@ -2,7 +2,9 @@
    index.css holds the parts every page shares. */
 
 /* ---------- themes: a handful of colours each ---------- */
-:root, [data-theme="court"] { --ink: #10281f; --deep: #0a1d16; --panel: #173529; --raise: #224738; --raise-2: #2f5c49; --line: #28503f; --line-2: #44705d; --text: #eff4e8; --dim: #a9c0b1; --soft: #c5d6ca; --strong: #fff;
+:root, [data-theme="green"] { --ink: #2c2d2a; --deep: #1f201d; --panel: #262724; --raise: #373934; --raise-2: #484b44; --line: #3a3c37; --line-2: #5d6158; --text: #f0f1ec; --dim: #b0b4a8; --soft: #cccfc5; --strong: #fff;
+  --green: #84bd4d; --green-2: #96cf5e; --green-3: #568232; --on: #10200a; --gold: #a5d673; --gold-2: #a5d673; --red: #ff9a8a; --display: "Archivo Variable", "Inter Variable", system-ui, sans-serif; }
+[data-theme="court"] { --ink: #10281f; --deep: #0a1d16; --panel: #173529; --raise: #224738; --raise-2: #2f5c49; --line: #28503f; --line-2: #44705d; --text: #eff4e8; --dim: #a9c0b1; --soft: #c5d6ca; --strong: #fff;
   --green: #d8f053; --green-2: #e6fb70; --green-3: #a8bd2f; --on: #14251d; --gold: #cfe65a; --gold-2: #d8f053; --red: #ff9d8c; --display: "Archivo Variable", "Inter Variable", system-ui, sans-serif; }
 [data-theme="graphite"] { --ink: #26282b; --deep: #1b1d1f; --panel: #2f3235; --raise: #3c4044; --raise-2: #4b5055; --line: #3d4145; --line-2: #5b6066; --text: #eceef0; --dim: #aab0b6; --soft: #c6cbd0; --strong: #fff; --green: #ff8a5c; --green-2: #ffa07a; --green-3: #c9602f; --on: #26140c; --gold: #ffa07a; --gold-2: #ffa98a; --red: #ff9a90; }
 [data-theme="midnight"] { --ink: #16204a; --deep: #0d1434; --panel: #1f2c60; --raise: #2c3b79; --raise-2: #3b4c93; --line: #30407e; --line-2: #5467ae; --text: #eef1ff; --dim: #aab5e0; --soft: #c7cff0; --strong: #fff; --green: #7fe3d0; --green-2: #9df0e0; --green-3: #47a897; --on: #0c2b28; --gold: #7fe3d0; --gold-2: #95eddc; --red: #ffa09a; }
@@ -18,7 +20,7 @@ h1, h2 { font-weight: 680; letter-spacing: -.028em; }
 .go.big { min-height: 64px; border-radius: 10px; }
 .top nav a[aria-current] svg { color: var(--green); } .marker { border-radius: 10px; }
 .top { padding-top: 12px; } .mark { font-size: 21px; font-weight: 720; letter-spacing: -.04em; gap: 10px; height: 48px; margin-bottom: 14px; } .mark .logo { width: 26px; height: 26px; }
-.logo-path { fill: var(--dim); } .logo-goal { fill: var(--green); } .mark:hover .logo-goal { animation: leap .5s var(--out); } @keyframes leap { from { transform: translate(-10px, 14px) scale(.5); } }
+.logo-path { fill: var(--soft); } .logo-goal { transform-origin: 50% 100%; } .logo-goal { fill: var(--green); } .mark:hover .logo-goal { animation: leap .5s var(--out); } @keyframes leap { from { transform: translateY(9px) scaleY(.5); } }
 .due { margin-left: auto; min-width: 24px; padding: 2px 7px; border-radius: 99px; background: var(--green); color: var(--on); font: 700 13px/1.4 var(--sans); font-style: normal; text-align: center; font-variant-numeric: tabular-nums; }
 .tabs.four { grid-template-columns: repeat(4, auto); } .tabs.four button { padding: 0 2px; font-size: clamp(12.5px, 3.4vw, 14.5px); white-space: nowrap; letter-spacing: -.01em; }
 
@@ -34,7 +36,7 @@ h1, h2 { font-weight: 680; letter-spacing: -.028em; }
 .settings { position: static; }
 .drawer { position: fixed; z-index: 30; left: calc(var(--nav) + 8px); top: 8px; bottom: 8px; width: 380px; overflow: auto; padding: 16px 20px 20px; border-radius: 14px; background: var(--panel); box-shadow: 0 30px 80px -10px rgba(0, 0, 0, .7); display: grid; gap: 10px; align-content: start; animation: drawer .32s var(--out); scrollbar-width: thin; } @keyframes drawer { from { opacity: 0; transform: translateX(-26px); } }
 .drawer h3 { margin: 12px 0 0; font-size: 16px; font-weight: 650; } .drawer .switch.wide { min-height: 42px; } .set-row { display: grid; grid-template-columns: 1fr 190px; align-items: center; min-height: 46px; font-weight: 600; font-size: 14.5px; } .set-foot { display: flex; justify-content: space-between; margin-top: 12px; font-size: 14.5px; }
-.themes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .themes button, .sets button { display: grid; gap: 6px; justify-items: center; padding: 0; border: 0; background: none; color: inherit; font-size: 13.5px; font-weight: 600; }
+.themes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; } .themes button, .sets button { display: grid; gap: 6px; justify-items: center; padding: 0; border: 0; background: none; color: inherit; font-size: 13.5px; font-weight: 600; }
 .themes button { color: var(--page-text, inherit); } .themes i { position: relative; display: block; width: 100%; height: 56px; border-radius: 9px; background: var(--ink); overflow: hidden; } .themes u { position: absolute; inset: 10px 10px 10px 46%; border-radius: 4px; background: var(--panel); } .themes s { position: absolute; left: 10px; top: 10px; width: 24%; bottom: 10px; border-radius: 4px; background: var(--green); }
 .themes button { color: unset; } .drawer .themes button:not(:hover) { opacity: .92; }
 .boards { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; } .boards button { padding: 0; border: 0; background: none; } .boards i { display: block; aspect-ratio: 1; border-radius: 7px; }
@@ -49,6 +51,18 @@ h1, h2 { font-weight: 680; letter-spacing: -.028em; }
 .begin .first { background: var(--green); color: var(--on); } .begin .first span span, .begin .first svg, .begin .first svg:last-child, .begin .first:hover svg:last-child { color: inherit; } .begin .first:hover { background: var(--green-2); } .begin li:has(.first) + li { border-top: 0; }
 .train .welcome { gap: clamp(10px, 2vh, 20px); padding-block: 18px; } .train .begin button { padding-block: clamp(5px, 1vh, 11px); } .train .begin span span { font-size: 14px; }
 .tri { display: grid; grid-template-columns: repeat(3, 1fr); } .tri b { display: block; font: 680 clamp(30px, 3vw, 44px)/1 var(--display); font-stretch: 115%; letter-spacing: -.04em; font-variant-numeric: tabular-nums; } .tri span { color: var(--dim); font-size: 15px; }
+
+/* ---------- before a game ---------- */
+.new-game .panel-title { border-bottom: 0; } .new-game .strength { flex: 0 1 auto !important; padding: 4px 22px 0; } .new-game .level { margin-bottom: clamp(4px, 1.6vh, 16px); }
+.challenge { flex: 1 1 auto !important; min-height: 0; display: grid; align-content: center; gap: clamp(8px, 1.8vh, 16px); padding: clamp(8px, 1.6vh, 16px) 18px; }
+.levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .levels button { display: grid; justify-items: start; align-content: start; gap: 3px; padding: clamp(8px, 1.6vh, 14px) 12px; border: 0; border-radius: 10px; background: var(--raise); color: inherit; text-align: left; transition: background .15s, box-shadow .15s; } .levels button:hover { background: var(--raise-2); }
+.levels b { font: 680 17px/1.2 var(--display); font-stretch: 106%; letter-spacing: -.02em; } .levels button > span:last-child { color: var(--dim); font-size: 13.5px; line-height: 1.3; } .levels [aria-pressed="true"] { background: var(--raise-2); box-shadow: inset 0 0 0 2.5px var(--green); } .levels [aria-pressed="true"] .on { background: var(--green); } .levels [aria-pressed="true"] > span:last-child { color: var(--soft); }
+.bars { display: flex; align-items: flex-end; gap: 3px; height: 20px; margin-bottom: 4px; } .bars i { width: 6px; border-radius: 1.5px; background: currentColor; opacity: .25; transition: opacity .2s; } .bars i:nth-child(1) { height: 8px; } .bars i:nth-child(2) { height: 14px; } .bars i:nth-child(3) { height: 20px; } .bars .on { opacity: 1; }
+.helps { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; } .toggle { display: flex; align-items: center; gap: 9px; min-height: 38px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--dim); font-weight: 600; font-size: 15px; text-align: left; transition: background .15s, color .15s; } .toggle:hover { background: var(--raise); } .toggle svg { flex: none; padding: 3px; width: 22px; height: 22px; border-radius: 6px; background: var(--raise); } .toggle[aria-pressed="true"] { color: var(--text); } .toggle[aria-pressed="true"] svg { background: var(--green); color: var(--on); }
+.clocks { display: grid; grid-template-columns: 1.45fr repeat(5, 1fr); gap: 4px; } .clocks button { min-height: 40px; padding: 0 2px; border: 0; border-radius: 8px; background: var(--raise); color: var(--soft); font-weight: 650; font-size: 13.5px; white-space: nowrap; font-variant-numeric: tabular-nums; transition: background .15s; } .clocks button:hover { background: var(--raise-2); } .clocks [aria-pressed="true"] { background: var(--raise-2); color: var(--strong); box-shadow: inset 0 0 0 2.5px var(--green); }
+.new-game .start { gap: 12px; padding-top: 6px; } .new-game .start-row .go { flex: 1; }
+.paste-box { flex: 1 1 auto !important; min-height: 0; display: flex; flex-direction: column; gap: 10px; } .paste-box label { font-weight: 600; } .paste-box .row { display: flex; gap: 8px; } .paste-box .go { flex: 1; }
+.punish { color: var(--soft); font-size: 15.5px; line-height: 1.5; }
 
 /* ---------- the coach goes through your mistakes ---------- */
 .talk-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; } .talk-head h1 { font-size: 24px; } .talk-head .icon-btn { margin: 0 -8px 0 0; }
@@ -71,7 +85,9 @@ h1, h2 { font-weight: 680; letter-spacing: -.028em; }
 .game-list .acc { white-space: nowrap; }
 
 @media (min-width: 901px) and (max-height: 720px) { .train .begin span span { display: none; } .counts li { height: 25px; } .side-report .graph { height: 52px; } .welcome .lead { font-size: 16px; } }
+@media (min-width: 901px) and (max-height: 720px) { .toggle { min-height: 32px; } .new-game .elo-row output { font-size: 46px; } .new-game .panel-title { min-height: 0; padding-top: 12px; } .levels button > span:last-child { font-size: 13px; } }
 @media (max-width: 900px) {
+  .toggle { min-height: 44px; } .clocks { gap: 3px; } .clocks button { min-height: 44px; font-size: 12.5px; letter-spacing: -.01em; } .stage:has(.new-game) .evalbar { display: none; }
   .drawer { left: 8px; right: 8px; width: auto; } .top { padding-top: 4px; } .mark { margin: 0; } .due { margin-left: 2px; } .top nav a { font-size: 15px; }
   .welcome { padding: 20px 18px; } .home .board-col, .train .board-col { width: min(100%, 40dvh); margin: auto; } .caption { height: auto; padding: 6px 0; } .caption:empty { display: none; }
   .talk { overflow: visible; } .moments .side { gap: 8px; } .ask-move h2 { font-size: 27px; } .sum { overflow: visible; } .sum li { grid-template-columns: 24px auto 14px auto 1fr; } .basics .ask-move h2 { font-size: 34px; }
